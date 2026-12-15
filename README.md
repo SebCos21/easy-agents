@@ -1,23 +1,140 @@
 # easy-agents
 
-Aplicación de escritorio para tener tus skills de Claude Code en un catálogo. En desarrollo.
+Aplicación de escritorio para Windows que reúne tus **skills de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Hace: listar, buscar, filtrar por etiqueta, ver el detalle, poner portadas, crear, editar y eliminar skills y sus archivos de apoyo, importar skills de una carpeta o repositorio, copiarlas a un repositorio y exportarlas en `.zip`. También las valida (reglas propias y `claude plugin validate`) y puede escribir un borrador, evaluar y diagnosticar skills y crear portadas animadas con tu Claude Code (necesita sesión iniciada). Para descargar repositorios necesita `git`. Etiquetas y portadas se guardan en `.easy-agents/` dentro de tu biblioteca, no dentro de las skills.
+Versión 0.1.0. Todavía no gestiona agentes: es lo siguiente.
 
-## Requisitos
+## Qué hace
 
-Node, Rust, las herramientas de compilación de Visual Studio y WebView2.
+- **Catálogo:** muestra tus skills, con búsqueda y filtros por etiqueta y por estado.
+- **Portadas:** un video, GIF o imagen tuyos, o una animación corta generada con IA.
+- **Crear y editar:** formulario con todos los campos, obligatorios con asterisco y un botón `?` con un ejemplo en cada uno.
+- **Subir:** importa skills desde una carpeta o un repositorio (local o URL de GitHub).
+- **Sacar:** copia una skill a un repositorio (`.claude/skills/`) o la exporta en `.zip`.
+- **Validador:** encuentra los errores habituales sin gastar nada.
+- **IA (opcional):** escribe un borrador, evalúa una skill, diagnostica un error y crea la animación.
 
-## Uso
+## Qué necesitas
 
+| Para | Necesitas |
+|---|---|
+| Usar la app | Windows 10 u 11 de 64 bits y WebView2 (ya viene en Windows 11 y en casi todos los Windows 10) |
+| Funciones de IA y validador oficial | [Claude Code](https://code.claude.com/docs) 2.1.233 o posterior, con sesión iniciada |
+| Importar desde una URL de GitHub | [Git](https://git-scm.com/download/win) |
+
+Sin Claude Code, todo lo demás funciona.
+
+## Instalar
+
+Por ahora **no hay un instalador publicado para descargar**: se genera desde el código.
+
+### 1. Instala las herramientas (una sola vez)
+
+- [Node.js](https://nodejs.org) 22.12 o posterior.
+- [Rust](https://www.rust-lang.org/tools/install).
+- [Build Tools de Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/), con "Desarrollo para el escritorio con C++".
+
+### 2. Descarga el código y crea el instalador
+
+```powershell
+git clone https://github.com/SebCos21/easy-agents.git
 ```
+
+```powershell
+cd easy-agents
+```
+
+```powershell
 npm install
+```
+
+```powershell
+npx tauri build
+```
+
+La primera vez tarda varios minutos y descarga lo necesario.
+
+### 3. Instala
+
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.1.0_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+
+El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
+
+Para pasárselo a otra persona basta con enviarle ese `.exe`: no necesita Node ni Rust.
+
+## Primeros pasos
+
+easy-agents trabaja con las carpetas reales de Claude Code, en dos niveles:
+
+| Nivel | Carpeta | Vale para |
+|---|---|---|
+| **Usuario** | `~/.claude/skills/` | Todos tus proyectos |
+| **Proyecto** | `<proyecto>/.claude/skills/` | Solo ese proyecto |
+
+1. Abre la app: en **Usuario** verás las skills que ya tienes.
+2. Para un proyecto, pulsa **Proyecto** y **Añadir proyecto**, y elige su carpeta.
+3. Pulsa **+ Nueva skill** o **Subir** para añadir skills al nivel elegido.
+
+Lo que creas, editas o borras aquí cambia lo que Claude ve. Si una skill se llama igual en los dos niveles, gana la de Usuario.
+
+## Cómo usar cada parte
+
+| Quiero | Cómo |
+|---|---|
+| Encontrar una skill | En **Skills**, escribe en el buscador o pulsa una etiqueta |
+| Ver qué hace | Haz clic en su tarjeta |
+| Ponerle etiquetas o portada | En el detalle. La portada admite MP4, WebM, GIF, PNG, JPG o WebP de hasta 50 MB |
+| Usarla en otro proyecto | **Copiar a un repositorio** y elige la carpeta del proyecto |
+| Enviársela a alguien | **Exportar .zip** |
+| Crearla | **+ Nueva skill**. Con "Crear con IA" describes lo que quieres y revisas el resultado antes de guardar |
+| Editarla o borrarla | **Editar** o **Eliminar** en el detalle. Borrar envía a la papelera |
+| Traer skills | **Subir**: elige carpeta o pega la URL, marca las que quieras e importa |
+| Saber por qué falla | **Validador** → Validar. Para un diagnóstico, describe el problema y pulsa **Diagnosticar** |
+
+## La IA y tu privacidad
+
+- La IA solo actúa cuando pulsas su botón.
+- Usa **tu** Claude Code y **tu** cupo. No hace falta clave de API.
+- Se envía a Claude el texto de la skill y lo que escribas. Para evaluar y diagnosticar, también los nombres y descripciones de tus otras skills. No envíes nada que no quieras compartir con el servicio.
+- Claude se ejecuta sin herramientas: no edita archivos ni ejecuta comandos.
+
+Para iniciar sesión, abre una terminal, ejecuta `claude` y escribe `/login`.
+
+## Seguridad
+
+Una skill de otra persona puede traer scripts y permisos. La app nunca ejecuta nada de una skill y avisa de lo que conviene revisar, pero **Claude sí podrá usarlos cuando la copies a un proyecto**: lee la skill antes.
+
+## Dónde se guarda todo
+
+- Las skills, en las carpetas `.claude/skills` de cada nivel, como carpetas normales.
+- Las etiquetas y portadas, en los datos de la app (`%APPDATA%`), fuera de tus proyectos. No viajan al copiar una skill.
+- La app no tiene cuentas, servidor propio ni estadísticas.
+
+## Problemas frecuentes
+
+| Problema | Solución |
+|---|---|
+| "Claude Code no tiene sesión iniciada" | Ejecuta `claude`, escribe `/login` y reintenta |
+| "No se encontró Claude Code" | Instálalo y vuelve a abrir la app |
+| No importa desde una URL | Instala Git y usa una dirección que empiece por `https://` |
+| Una skill no aparece en el catálogo | Comprueba que estás en el nivel correcto. El archivo debe llamarse exactamente `SKILL.md` y estar dentro de su propia subcarpeta |
+
+## Desinstalar
+
+Desde **Configuración → Aplicaciones** de Windows. Tus skills no se borran.
+
+## Desarrollo
+
+Tauri 2, React, TypeScript y Vite; la parte nativa en Rust.
+
+```powershell
 npm run tauri dev
 ```
 
-## Pruebas
-
-```
+```powershell
 npm test
+```
+
+```powershell
 cargo test --manifest-path src-tauri/Cargo.toml
 ```

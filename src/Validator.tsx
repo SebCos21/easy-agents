@@ -22,13 +22,15 @@ export const LABEL = { ok: "✓ Correcta", warn: "⚠ Con avisos", error: "✕ C
 
 interface Props {
   library: string;
+  /** En el nivel usuario, las skills no chocan consigo mismas. */
+  userLevel: boolean;
   skills: Skill[];
   /** Skill elegida al entrar. */
   initial: string;
   onChanged: () => Promise<void>;
 }
 
-export default function Validator({ library, skills, initial, onChanged }: Props) {
+export default function Validator({ library, userLevel, skills, initial, onChanged }: Props) {
   const [chosen, setChosen] = useState(initial || (skills[0]?.folder ?? ""));
   const [reports, setReports] = useState<Report[] | null>(null);
   const [structure, setStructure] = useState<string[]>([]);
@@ -36,13 +38,13 @@ export default function Validator({ library, skills, initial, onChanged }: Props
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function run(path: string) {
+  async function run(path: string, own = false) {
     setBusy(true);
     setError("");
     setReports(null);
     try {
       const inspection = await invoke<Inspection>("inspect_path", { path });
-      const personal = await invoke<string[]>("personal_skills");
+      const personal = own && userLevel ? [] : await invoke<string[]>("personal_skills");
       const others = skills.map((s) => ({ folder: s.folder, description: s.description }));
       const list: Report[] = [];
       for (const found of inspection.skills) {
@@ -90,7 +92,7 @@ export default function Validator({ library, skills, initial, onChanged }: Props
             </option>
           ))}
         </select>
-        <button className="primary" disabled={busy || !skill} onClick={() => skill && void run(skill.path)}>
+        <button className="primary" disabled={busy || !skill} onClick={() => skill && void run(skill.path, true)}>
           Validar
         </button>
         <button disabled={busy} onClick={() => void chooseFolder()}>
@@ -149,7 +151,7 @@ export default function Validator({ library, skills, initial, onChanged }: Props
         );
       })}
 
-      {skill && <Review key={skill.folder} library={library} skill={skill} skills={skills} onChanged={onChanged} />}
+      {skill && <Review key={skill.folder} userLevel={userLevel} library={library} skill={skill} skills={skills} onChanged={onChanged} />}
     </>
   );
 }

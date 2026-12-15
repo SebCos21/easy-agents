@@ -25,13 +25,14 @@ const VERDICT = {
 
 interface Props {
   library: string;
+  userLevel: boolean;
   skill: Skill;
   skills: Skill[];
   onChanged: () => Promise<void>;
 }
 
 /** Evaluación y diagnóstico con IA, solo cuando se pulsa el botón. */
-export default function Review({ library, skill, skills, onChanged }: Props) {
+export default function Review({ library, userLevel, skill, skills, onChanged }: Props) {
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [problem, setProblem] = useState("");
@@ -67,7 +68,7 @@ export default function Review({ library, skill, skills, onChanged }: Props) {
     run("diagnosticar", async () => {
       setDiagnosis(null);
       const personal = await invoke<string[]>("personal_skills");
-      const findings = validate(skill, { personal, others }).map((f) => f.text);
+      const findings = validate(skill, { personal: userLevel ? [] : personal, others }).map((f) => f.text);
       const prompt = diagnosePrompt(problem, skill, others, findings, personal);
       setDiagnosis(toDiagnosis(await askClaude(prompt, DIAGNOSE_SYSTEM, DIAGNOSE_SCHEMA)));
     });

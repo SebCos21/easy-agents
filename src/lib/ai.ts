@@ -58,7 +58,7 @@ export const EVALUATE_SYSTEM = `Evalúas una skill de Claude Code. ${DATA_RULE}
 - hook: algo que debe pasar siempre ante un evento (al guardar un archivo, antes de una herramienta, efectos automáticos).
 - claude-md: normas del proyecto que se aplican siempre (restricciones, preferencias, estilo de código).
 2. activation: probabilidad de que Claude la active cuando toca. Claude compara por significado lo que pide el usuario con la descripción.
-En phrases pon hasta 5 peticiones tal como las diría una persona y marca si la descripción actual la activaría.
+En phrases pon hasta 5 peticiones que esta skill debería atender, tal como las diría una persona (ninguna ajena a lo que hace), y marca si la descripción actual la activaría.
 3. confusions: otras skills de la lista con las que podría confundirse; vacío si ninguna.
 4. suggestions: hasta 4 mejoras concretas, la más importante primero.
 5. description: una descripción mejor (máximo 1024 caracteres, qué hace y cuándo usarla), en el idioma de la actual. Déjala vacía si la actual está bien.`;

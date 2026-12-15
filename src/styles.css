@@ -113,3 +113,13 @@ h3 { font-size: 14px; margin: 12px 0 4px; }
 @keyframes line1 { 0%, 18% { opacity: 0; transform: translateY(6px); } 26%, 100% { opacity: 1; transform: none; } }
 @keyframes line2 { 0%, 40% { opacity: 0; transform: translateY(6px); } 48%, 100% { opacity: 1; transform: none; } }
 @keyframes line3 { 0%, 60% { opacity: 0; transform: translateY(6px); } 68%, 100% { opacity: 1; transform: none; } }
+.levels { margin-bottom: 12px; }
+.segmented { display: inline-flex; }
+.segmented button { border-radius: 0; }
+.segmented button:first-child { border-radius: 8px 0 0 8px; }
+.segmented button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.segmented button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.badge.level { color: var(--muted); background: var(--surface-2); vertical-align: middle; }
+fieldset.tools { border: 0; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+fieldset.tools label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+fieldset.tools input { width: auto; }

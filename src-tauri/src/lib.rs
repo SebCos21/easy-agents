@@ -1,9 +1,11 @@
 mod claude;
 mod edit;
 mod inspect;
+mod levels;
 mod library;
 mod transfer;
 
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
@@ -12,6 +14,25 @@ struct Scan {
     /// Carpeta leída: la elegida o la descarga temporal del repositorio.
     root: String,
     found: Vec<transfer::Candidate>,
+}
+
+/// Carpeta personal. `EASY_AGENTS_HOME` permite probar sin tocar la real.
+fn user_home(app: &AppHandle) -> Result<PathBuf, String> {
+    match std::env::var_os("EASY_AGENTS_HOME") {
+        Some(dir) => Ok(PathBuf::from(dir)),
+        None => app.path().home_dir().map_err(|e| e.to_string()),
+    }
+}
+
+#[tauri::command]
+fn level_dir(app: AppHandle, project: Option<String>) -> Result<String, String> {
+    let dir = levels::skills_dir(&user_home(&app)?, project.as_deref().map(Path::new))?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn agent_names(app: AppHandle, project: Option<String>) -> Result<Vec<String>, String> {
+    Ok(levels::agent_names(&user_home(&app)?, project.as_deref().map(Path::new)))
 }
 
 fn to_recycle_bin(path: &Path) -> Result<(), String> {
@@ -75,7 +96,21 @@ struct Item {
 async fn import_skills(library: String, root: String, items: Vec<Item>, overwrite: bool) -> Result<(), String> {
     background(move || {
         let items: Vec<(String, String)> = items.into_iter().map(|i| (i.relative, i.name)).collect();
-        transfer::import(Path::new(&root), Path::new(&library), &items, overwrite, &to_recycle_bin)
+        let (root, library) = (Path::new(&root), Path::new(&library));
+        levels::ensure(library)?;
+        transfer::import(root, library, &items, overwrite, &to_recycle_bin)?;
+        for (relative, name) in &items {
+            // La skill es una subcarpeta directa del origen, o el origen mismo.
+            let source = if relative.is_empty() { root.parent() } else { Some(root) };
+            let from = if relative.is_empty() { root.file_name().and_then(|n| n.to_str()) } else { Some(relative.as_str()) };
+            if let (Some(source), Some(from)) = (source, from) {
+                if !from.contains('/') {
+                    library::carry_metadata(source, library, from, name)
+                        .map_err(|e| format!("Importadas, pero sin etiquetas ni portadas: {e}"))?;
+                }
+            }
+        }
+        Ok(())
     })
     .await
 }
@@ -108,6 +143,10 @@ async fn export_skill(library: String, folder: String, destination: String) -> R
 
 #[tauri::command]
 fn list_skills(app: AppHandle, library: String) -> Result<Vec<library::RawSkill>, String> {
+    // Un nivel sin skills todavía no tiene carpeta.
+    if !Path::new(&library).exists() {
+        return Ok(Vec::new());
+    }
     let skills = library::read(Path::new(&library))?;
     // La ventana solo puede abrir los archivos de portada, uno por uno.
     for cover in skills.iter().filter_map(|s| s.cover.as_ref()) {
@@ -140,6 +179,7 @@ fn remove_cover(library: String, folder: String) -> Result<(), String> {
 
 #[tauri::command]
 fn create_skill(library: String, name: String, content: String) -> Result<(), String> {
+    levels::ensure(Path::new(&library))?;
     edit::create(Path::new(&library), &name, &content)
 }
 
@@ -192,19 +232,37 @@ async fn inspect_path(path: String) -> Result<inspect::Inspection, String> {
 
 #[tauri::command]
 fn personal_skills(app: AppHandle) -> Result<Vec<String>, String> {
-    Ok(inspect::personal(&app.path().home_dir().map_err(|e| e.to_string())?))
+    Ok(inspect::personal(&user_home(&app)?))
 }
 
 #[tauri::command]
 async fn official_validate(app: AppHandle, path: String, folder: String) -> Result<Vec<String>, String> {
-    let work = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("validar");
-    background(move || inspect::official(Path::new(&path), &folder, &work)).await
+    // Carpeta nueva en cada revisión: otra ventana o un proceso anterior puede tener ocupada la de antes.
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+    let work = app.path().app_cache_dir().map_err(|e| e.to_string())?.join(format!("validar-{stamp}"));
+    background(move || {
+        let result = inspect::official(Path::new(&path), &folder, &work);
+        // Es una copia temporal en la caché: si no se puede borrar, no afecta al resultado.
+        let _ = std::fs::remove_dir_all(&work);
+        result
+    })
+    .await
 }
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let base = match std::env::var_os("EASY_AGENTS_HOME") {
+                Some(dir) => PathBuf::from(dir).join("datos"),
+                None => app.path().app_data_dir()?,
+            };
+            library::set_meta_base(base.join("niveles"));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
+            level_dir,
+            agent_names,
             list_skills,
             set_tags,
             set_cover,

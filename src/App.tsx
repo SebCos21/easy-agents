@@ -8,14 +8,22 @@ import Cover, { playCover } from "./Cover";
 import Detail from "./Detail";
 import Editor from "./Editor";
 import Import from "./Import";
+import LevelBar from "./LevelBar";
+import { type Levels, parseLevels, projectName } from "./lib/levels";
 import Validator, { LABEL } from "./Validator";
 import { filterSkills, type RawSkill, type Skill, toSkill } from "./lib/skills";
 import { type Status, status, validate } from "./lib/validate";
 
-const STORAGE_KEY = "biblioteca";
+const STORAGE_KEY = "niveles";
+/** Carpeta que usaba la versión 0.1.0. */
+const OLD_LIBRARY = "biblioteca";
 
 export default function App() {
-  const [library, setLibrary] = useState(() => localStorage.getItem(STORAGE_KEY));
+  const [levels, setLevels] = useState(() => parseLevels(localStorage.getItem(STORAGE_KEY)));
+  /** Carpeta de skills del nivel elegido; null si falta elegir proyecto. */
+  const [library, setLibrary] = useState<string | null>(null);
+  const [personal, setPersonal] = useState<string[]>([]);
+  const latest = useRef("");
   const [skills, setSkills] = useState<Skill[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,11 +41,18 @@ export default function App() {
     dirty.current = value;
   }, []);
 
+  const userLevel = levels.level === "user";
+  const project = userLevel ? undefined : levels.project || undefined;
+  const levelName = userLevel ? "Usuario" : project ? `Proyecto: ${projectName(project)}` : "Proyecto";
+
   const load = useCallback(async (path: string) => {
+    latest.current = path;
     setLoading(true);
     setError("");
     try {
       const raw = await invoke<RawSkill[]>("list_skills", { library: path });
+      // Si ya se cambió de nivel, esta lectura no vale.
+      if (latest.current !== path) return;
       setSkills(raw.map(toSkill).sort((a, b) => a.name.localeCompare(b.name, "es")));
     } catch (e) {
       setSkills([]);
@@ -48,15 +63,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let current = true;
+    setLibrary(null);
+    setSkills([]);
+    setError("");
+    if (userLevel || project) {
+      invoke<string>("level_dir", { project: project ?? null }).then(
+        (path) => current && setLibrary(path),
+        (e) => current && setError(String(e)),
+      );
+    }
+    return () => void (current = false);
+  }, [userLevel, project]);
+
+  useEffect(() => {
     if (library) void load(library);
   }, [library, load]);
+
+  // En un proyecto, una skill de usuario con el mismo nombre le gana.
+  useEffect(() => {
+    if (userLevel) setPersonal([]);
+    else invoke<string[]>("personal_skills").then(setPersonal, () => setPersonal([]));
+  }, [userLevel, library]);
 
   const tags = [...new Set(skills.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b, "es"));
   const activeTag = tags.includes(tag) ? tag : "";
   // Estado rápido de cada skill: reglas locales sin leer scripts.
   const states = useMemo(
-    () => new Map(skills.map((s) => [s.folder, status(validate({ ...s, problem: s.content ? undefined : s.problem }))])),
-    [skills],
+    () => new Map(skills.map((s) => [s.folder, status(validate({ ...s, problem: s.content ? undefined : s.problem }, { personal }))])),
+    [skills, personal],
   );
   const folders = state ? new Set(skills.filter((s) => states.get(s.folder) === state).map((s) => s.folder)) : undefined;
   const visible = filterSkills(skills, { text, tag: activeTag, folders });
@@ -144,7 +179,10 @@ export default function App() {
 
   function deleteSkill(folder: string) {
     void act(async () => {
-      const sure = await ask(`«${folder}» se enviará a la papelera. ¿Eliminarla?`, { title: "Eliminar skill", kind: "warning" });
+      const sure = await ask(`«${folder}» (${levelName}) se enviará a la papelera y Claude dejará de verla. ¿Eliminarla?`, {
+        title: "Eliminar skill",
+        kind: "warning",
+      });
       if (!sure) return;
       await invoke("delete_skill", { library, folder });
       setSelected(null);
@@ -162,13 +200,14 @@ export default function App() {
     setNotice("");
   }
 
-  async function chooseLibrary() {
-    const path = await open({ directory: true, title: "Carpeta de tu biblioteca de skills" });
-    if (!path || !(await canLeave())) return;
-    localStorage.setItem(STORAGE_KEY, path);
-    show("catalog");
-    if (path === library) void load(path);
-    else setLibrary(path);
+  async function changeLevels(next: Levels) {
+    if (!(await canLeave())) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    show(section === "validator" ? "catalog" : section);
+    setSelected(null);
+    setText("");
+    setState("");
+    setLevels(next);
   }
 
   return (
@@ -197,6 +236,7 @@ export default function App() {
             key={editing === "new" ? "nueva" : current!.folder}
             library={library}
             skill={editing === "edit" ? current : undefined}
+            project={project}
             onDirty={setDirty}
             onChanged={() => load(library)}
             onCancel={() =>
@@ -212,13 +252,20 @@ export default function App() {
             }}
           />
         ) : section === "validator" && library ? (
-          <Validator library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
+          <>
+          <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
+          <Validator key={library} userLevel={userLevel} library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
+          </>
         ) : section === "import" && library ? (
-          <Import library={library} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
+          <>
+            <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
+            <Import key={library} library={library} level={levelName} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
+          </>
         ) : current ? (
           <Detail
             key={current.folder}
             skill={current}
+            level={levelName}
             onBack={() => show("catalog")}
             onEdit={() => {
               setNotice("");
@@ -237,12 +284,16 @@ export default function App() {
             <header>
               <div>
                 <h1>Skills</h1>
-                <p className="muted">{library ?? "Todavía no has elegido una biblioteca."}</p>
+                <p className="muted">
+                  {library ?? "Añade la carpeta de un proyecto."}
+                  {library && (userLevel ? " · valen en todos tus proyectos" : " · solo en este proyecto")}
+                </p>
               </div>
               <div className="actions">
                 {library && <button onClick={() => void load(library)}>Actualizar</button>}
                 {library && (
                   <button
+                    className="primary"
                     onClick={() => {
                       show("catalog");
                       setEditing("new");
@@ -251,21 +302,17 @@ export default function App() {
                     + Nueva skill
                   </button>
                 )}
-                <button className="primary" onClick={() => void chooseLibrary()}>
-                  Elegir biblioteca
-                </button>
               </div>
             </header>
+            <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
 
             {error && <p className="error" role="alert">✕ {error}</p>}
             {loading && skills.length === 0 && <p className="muted">Leyendo…</p>}
-            {!library && (
-              <p className="muted">
-                Elige una carpeta que contenga skills: cada una es una subcarpeta con un archivo SKILL.md.
-              </p>
-            )}
             {library && !loading && !error && skills.length === 0 && (
-              <p className="muted">No hay skills en esta carpeta. Cada skill necesita su subcarpeta con SKILL.md.</p>
+              <p className="muted">
+                Todavía no hay skills en este nivel. Crea una o tráelas con «Subir».
+                {localStorage.getItem(OLD_LIBRARY) && ` Tu biblioteca anterior sigue en ${localStorage.getItem(OLD_LIBRARY)}.`}
+              </p>
             )}
 
             {skills.length > 0 && (
@@ -311,6 +358,7 @@ export default function App() {
                     {skill.cover && <Cover cover={skill.cover} />}
                     <span className="card-name">
                       <strong>{skill.name}</strong>
+                        <span className="badge level">{userLevel ? "Usuario" : "Proyecto"}</span>
                       {states.get(skill.folder) !== "ok" && (
                         <span className={`badge ${states.get(skill.folder)}`}>{LABEL[states.get(skill.folder) ?? "ok"]}</span>
                       )}

@@ -10,6 +10,12 @@ export interface Field {
   hint: string;
   help: string;
   example: string;
+  /** Valores entre los que se elige. */
+  options?: string[];
+  /** Admite un valor escrito fuera de la lista. */
+  custom?: boolean;
+  /** Se eligen herramientas. */
+  tools?: boolean;
 }
 
 const HELP: Record<string, [string, string]> = {
@@ -67,6 +73,17 @@ export const FIELDS: Field[] = [
   field("claude", "paths", "text", "src/**/*.ts"),
   field("claude", "shell", "text", "bash o powershell"),
 ];
+
+const CHOICES: Record<string, Pick<Field, "options" | "custom" | "tools">> = {
+  "allowed-tools": { tools: true },
+  "disallowed-tools": { tools: true },
+  model: { options: ["inherit", "haiku", "sonnet", "opus", "fable"], custom: true },
+  effort: { options: ["low", "medium", "high", "xhigh", "max"] },
+  context: { options: ["fork"] },
+  agent: { options: ["Explore", "Plan", "general-purpose"] },
+  shell: { options: ["bash", "powershell"] },
+};
+for (const def of FIELDS) Object.assign(def, CHOICES[def.key]);
 
 export const LIMITS = { name: 64, description: 1024, compatibility: 500, listing: 1536, lines: 500 };
 

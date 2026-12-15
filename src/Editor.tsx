@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { Choice, Tools } from "./Choice";
 import Files from "./Files";
 import Generate from "./Generate";
 import { buildContent, check, type Draft, type Field, FIELDS, LIMITS, toDraft } from "./lib/form";
@@ -7,6 +8,8 @@ import { readFrontmatter, type Skill } from "./lib/skills";
 
 interface Props {
   library: string;
+  /** Carpeta del proyecto, si la skill es de proyecto. */
+  project?: string;
   /** Sin skill, se crea una nueva. */
   skill?: Skill;
   onCancel: () => void;
@@ -17,7 +20,7 @@ interface Props {
 
 const blank = (): Draft => ({ values: Object.fromEntries(FIELDS.map((f) => [f.key, ""])), body: "" });
 
-export default function Editor({ library, skill, onCancel, onSaved, onChanged, onDirty }: Props) {
+export default function Editor({ library, project, skill, onCancel, onSaved, onChanged, onDirty }: Props) {
   // Lo que había al abrir: el backend lo compara antes de sobrescribir.
   const [original] = useState(() => skill?.content ?? "");
   // Con un frontmatter ilegible el formulario perdería datos: se edita el texto entero.
@@ -30,6 +33,11 @@ export default function Editor({ library, skill, onCancel, onSaved, onChanged, o
   const [fileDirty, setFileDirty] = useState(false);
   /** Campo cuya ayuda está abierta. */
   const [helpFor, setHelpFor] = useState("");
+  const [agents, setAgents] = useState<string[]>([]);
+  useEffect(() => {
+    // Sin la lista quedan los agentes integrados.
+    invoke<string[]>("agent_names", { project: project ?? null }).then(setAgents, () => setAgents([]));
+  }, [project]);
 
   const dirty = broken ? raw !== original : JSON.stringify(draft) !== JSON.stringify(start);
   useEffect(() => onDirty(dirty || fileDirty), [dirty, fileDirty, onDirty]);
@@ -59,7 +67,7 @@ export default function Editor({ library, skill, onCancel, onSaved, onChanged, o
 
   const set = (key: string, value: string) => setDraft({ ...draft, values: { ...draft.values, [key]: value } });
 
-  function input({ key, kind, group, hint, help, example }: Field) {
+  function input({ key, kind, group, hint, help, example, options, custom, tools }: Field) {
     const value = draft.values[key];
     const limit = key === "name" || key === "description" || key === "compatibility" ? LIMITS[key] : 0;
     const id = `field-${key}`;
@@ -90,7 +98,17 @@ export default function Editor({ library, skill, onCancel, onSaved, onChanged, o
             <pre>{example}</pre>
           </div>
         )}
-        {kind === "bool" ? (
+        {tools ? (
+          <Tools id={id} value={value} onChange={(next) => set(key, next)} />
+        ) : options ? (
+          <Choice
+            id={id}
+            value={value}
+            options={key === "agent" ? [...new Set([...options, ...agents])] : options}
+            custom={custom}
+            onChange={(next) => set(key, next)}
+          />
+        ) : kind === "bool" ? (
           <select {...common} onChange={(e) => set(key, e.target.value)}>
             <option value="">Sin definir</option>
             <option value="true">true</option>

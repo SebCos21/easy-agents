@@ -5,12 +5,14 @@ import { type Candidate, type Found, repeatedNames, riskNotes, toFound } from ".
 
 interface Props {
   library: string;
+  /** Nivel donde se guardan. */
+  level: string;
   existing: string[];
   onImported: () => Promise<void>;
 }
 
 /** Importa una carpeta de skill o las skills de un repositorio. */
-export default function Import({ library, existing, onImported }: Props) {
+export default function Import({ library, level, existing, onImported }: Props) {
   const [source, setSource] = useState("");
   const [root, setRoot] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
@@ -83,7 +85,7 @@ export default function Import({ library, existing, onImported }: Props) {
   return (
     <>
       <h1>Subir skills</h1>
-      <p className="muted">Una carpeta con SKILL.md, o todas las skills de un repositorio. Nada de lo descargado se ejecuta.</p>
+      <p className="muted">Una carpeta con SKILL.md, o todas las skills de un repositorio. Se guardarán en <strong>{level}</strong>. Nada de lo descargado se ejecuta.</p>
 
       <form
         className="panel"
@@ -116,7 +118,7 @@ export default function Import({ library, existing, onImported }: Props) {
             <label className="check" key={skill.relative}>
               <input type="checkbox" checked={chosen.has(skill.relative)} onChange={() => toggle(skill.relative)} />
               <span>
-                <strong>{skill.folder}</strong> {skill.exists && <span className="warning">⚠ Ya está en tu biblioteca</span>}{" "}
+                <strong>{skill.folder}</strong> {skill.exists && <span className="warning">⚠ Ya está en este nivel</span>}{" "}
                 {riskNotes(skill).map((note) => (
                   <span key={note} className="warning">
                     ⚠ {note}

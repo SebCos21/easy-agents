@@ -6,6 +6,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Component, Path, PathBuf},
+    sync::OnceLock,
     time::UNIX_EPOCH,
 };
 
@@ -18,6 +19,51 @@ const COVER_EXTENSIONS: [&str; 8] = ["mp4", "webm", "gif", "png", "jpg", "jpeg",
 pub(crate) const APP_DIR: &str = ".easy-agents";
 
 type Tags = BTreeMap<String, Vec<String>>;
+
+/// Donde la app guarda etiquetas y portadas de cada nivel, fuera de `.claude`.
+static META_BASE: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_meta_base(path: PathBuf) {
+    let _ = META_BASE.set(path);
+}
+
+/// Sin carpeta de datos (pruebas), queda junto a las skills.
+fn meta_dir(root: &Path) -> PathBuf {
+    match META_BASE.get() {
+        Some(base) => base.join(key(root)),
+        None => root.join(APP_DIR),
+    }
+}
+
+/// Nombre estable para una ruta (FNV-1a), igual con `\\` o `/` y sin importar mayúsculas.
+fn key(root: &Path) -> String {
+    let path = root.to_string_lossy().replace('\\', "/").to_lowercase();
+    let hash = path.trim_end_matches('/').bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}
+
+/// Al importar de una biblioteca antigua, trae sus etiquetas y portadas.
+pub fn carry_metadata(source: &Path, root: &Path, from: &str, to: &str) -> Result<(), String> {
+    let old = source.join(APP_DIR);
+    if old == meta_dir(root) || !old.is_dir() {
+        return Ok(());
+    }
+    if let Some(list) = read_tags_in(&old)?.remove(from) {
+        set_tags(root, to, list)?;
+    }
+    if find_cover(root, to).is_some() {
+        return Ok(());
+    }
+    if let Some(cover) = covers_in(&old.join("portadas"), from).into_iter().next() {
+        let fail = |e: std::io::Error| format!("No se puede copiar la portada: {e}");
+        let ext = extension(&cover).ok_or("Portada no válida")?;
+        fs::create_dir_all(covers_dir(root)).map_err(fail)?;
+        fs::copy(&cover, covers_dir(root).join(format!("{to}.{ext}"))).map_err(fail)?;
+    }
+    Ok(())
+}
 
 #[derive(Serialize)]
 pub struct Cover {
@@ -116,12 +162,16 @@ pub(crate) fn check_folder(root: &Path, folder: &str) -> Result<(), String> {
 }
 
 fn tags_file(root: &Path) -> PathBuf {
-    root.join(APP_DIR).join("etiquetas.json")
+    meta_dir(root).join("etiquetas.json")
 }
 
 /// Un archivo dañado es un error: tratarlo como vacío borraría las etiquetas al guardar.
 fn read_tags(root: &Path) -> Result<Tags, String> {
-    match fs::read(tags_file(root)) {
+    read_tags_in(&meta_dir(root))
+}
+
+fn read_tags_in(dir: &Path) -> Result<Tags, String> {
+    match fs::read(dir.join("etiquetas.json")) {
         Ok(bytes) => serde_json::from_slice(&bytes)
             .map_err(|e| format!("El archivo de etiquetas está dañado: {e}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Tags::new()),
@@ -131,7 +181,7 @@ fn read_tags(root: &Path) -> Result<Tags, String> {
 
 fn write_tags(root: &Path, tags: &Tags) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("No se pueden guardar las etiquetas: {e}");
-    fs::create_dir_all(root.join(APP_DIR)).map_err(fail)?;
+    fs::create_dir_all(meta_dir(root)).map_err(fail)?;
     let temp = tags_file(root).with_extension("tmp");
     let json = serde_json::to_vec_pretty(tags).map_err(|e| e.to_string())?;
     fs::write(&temp, json).map_err(fail)?;
@@ -182,11 +232,15 @@ pub fn set_tags(root: &Path, folder: &str, list: Vec<String>) -> Result<(), Stri
 }
 
 fn covers_dir(root: &Path) -> PathBuf {
-    root.join(APP_DIR).join("portadas")
+    meta_dir(root).join("portadas")
 }
 
 fn cover_files(root: &Path, folder: &str) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(covers_dir(root)) else {
+    covers_in(&covers_dir(root), folder)
+}
+
+fn covers_in(dir: &Path, folder: &str) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
     entries
@@ -339,6 +393,23 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
 
         assert_eq!(cover.script.as_deref(), Some(r#"{"lines":[]}"#));
+    }
+
+    #[test]
+    fn carries_tags_and_covers_from_an_old_library() {
+        let old = temp_library("vieja");
+        let new = temp_library("nueva");
+        fs::write(old.join("a.png"), "1").unwrap();
+        set_tags(&old, "buena", vec!["x".into()]).unwrap();
+        set_cover(&old, "buena", &old.join("a.png")).unwrap();
+
+        carry_metadata(&old, &new, "buena", "buena").unwrap();
+        let skill = read(&new).unwrap().remove(0);
+        assert_eq!(skill.tags, ["x"]);
+        assert!(skill.cover.is_some());
+        assert_eq!(key(Path::new("C:\\A\\b\\")), key(Path::new("c:/a/b")));
+        fs::remove_dir_all(&old).unwrap();
+        fs::remove_dir_all(&new).unwrap();
     }
 
     #[test]

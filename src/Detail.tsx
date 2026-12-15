@@ -5,6 +5,7 @@ import { riskNotes, type Skill } from "./lib/skills";
 
 interface Props {
   skill: Skill;
+  level: string;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -18,7 +19,7 @@ interface Props {
 
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
-export default function Detail({ skill, onBack, onEdit, onDelete, onCopy, onExport, onTags, onChooseCover, onRemoveCover, onSaveScript }: Props) {
+export default function Detail({ level, skill, onBack, onEdit, onDelete, onCopy, onExport, onTags, onChooseCover, onRemoveCover, onSaveScript }: Props) {
   const [tag, setTag] = useState("");
   const notes = riskNotes(skill);
   const fields = Object.entries(skill.fields).filter(([key]) => key !== "name" && key !== "description");
@@ -28,7 +29,7 @@ export default function Detail({ skill, onBack, onEdit, onDelete, onCopy, onExpo
       <button autoFocus onClick={onBack}>
         ← Skills
       </button>
-      <h1 className="title">{skill.name}</h1>
+      <h1 className="title">{skill.name} <span className="badge level">{level}</span></h1>
       <p className="muted">{skill.description || "Sin descripción."}</p>
       <p className="muted small">{skill.path}</p>
       {skill.problem && <p className="error">✕ {skill.problem}</p>}

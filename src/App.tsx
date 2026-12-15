@@ -13,6 +13,7 @@ import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
 import { type Levels, parseLevels, projectName } from "./lib/levels";
+import TitleBar from "./TitleBar";
 import Validator, { LABEL } from "./Validator";
 import { filterSkills, type RawSkill, type Skill, toSkill } from "./lib/skills";
 import { type Status, status, validate } from "./lib/validate";
@@ -281,10 +282,10 @@ export default function App() {
 
   return (
     <>
-      <nav>
+      <nav data-tauri-drag-region>
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img src={logoLight} alt="easy-agents" />
+          <img src={logoLight} alt="easy-agents" data-tauri-drag-region />
         </picture>
         <button aria-current={section === "catalog"} onClick={() => void go("catalog")}>
           Skills
@@ -299,6 +300,8 @@ export default function App() {
           Validador
         </button>
       </nav>
+      <div className="content">
+      <TitleBar />
       <main>
         {actionError && <p className="error" role="alert">✕ {actionError}</p>}
         {notice && <p className="notice" role="status">✓ {notice}</p>}
@@ -488,6 +491,7 @@ export default function App() {
           </>
         )}
       </main>
+      </div>
     </>
   );
 }

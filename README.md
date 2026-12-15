@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-En desarrollo hacia la versión 0.2.0. Falta generar el instalador de la 0.2.0.
+Versión 0.2.0.
 
 ## Qué hace
 
@@ -58,7 +58,7 @@ La primera vez tarda varios minutos y descarga lo necesario.
 
 ### 3. Instala
 
-Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.1.0_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.0_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
 
 El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
 

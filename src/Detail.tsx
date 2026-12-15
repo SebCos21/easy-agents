@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Animation from "./Animation";
 import Cover from "./Cover";
 import { riskNotes, type Skill } from "./lib/skills";
 
@@ -12,11 +13,12 @@ interface Props {
   onTags: (tags: string[]) => void;
   onChooseCover: () => void;
   onRemoveCover: () => void;
+  onSaveScript: (script: string) => Promise<void>;
 }
 
 const show = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
-export default function Detail({ skill, onBack, onEdit, onDelete, onCopy, onExport, onTags, onChooseCover, onRemoveCover }: Props) {
+export default function Detail({ skill, onBack, onEdit, onDelete, onCopy, onExport, onTags, onChooseCover, onRemoveCover, onSaveScript }: Props) {
   const [tag, setTag] = useState("");
   const notes = riskNotes(skill);
   const fields = Object.entries(skill.fields).filter(([key]) => key !== "name" && key !== "description");
@@ -94,11 +96,13 @@ export default function Detail({ skill, onBack, onEdit, onDelete, onCopy, onExpo
 
           <section className="panel">
             <h2>Portada</h2>
-            <p className="muted small">Video, GIF o imagen. Se guarda fuera de la skill.</p>
+            <p className="muted small">Video, GIF, imagen o animación generada. Se guarda fuera de la skill.</p>
             <div className="row">
               <button onClick={onChooseCover}>{skill.cover ? "Cambiar" : "Subir archivo"}</button>
               {skill.cover && <button onClick={onRemoveCover}>Quitar</button>}
             </div>
+            {/* Una animación no reemplaza a un archivo tuyo: primero hay que quitarlo. */}
+            {(!skill.cover || skill.cover.script != null) && <Animation skill={skill} onSave={onSaveScript} />}
           </section>
 
           <section className="panel">

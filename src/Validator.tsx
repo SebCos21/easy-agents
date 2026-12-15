@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
+import Review from "./Review";
 import type { Candidate, Skill } from "./lib/skills";
 import { type Finding, status, validate } from "./lib/validate";
 
@@ -20,12 +21,14 @@ interface Report {
 export const LABEL = { ok: "✓ Correcta", warn: "⚠ Con avisos", error: "✕ Con errores" };
 
 interface Props {
+  library: string;
   skills: Skill[];
   /** Skill elegida al entrar. */
   initial: string;
+  onChanged: () => Promise<void>;
 }
 
-export default function Validator({ skills, initial }: Props) {
+export default function Validator({ library, skills, initial, onChanged }: Props) {
   const [chosen, setChosen] = useState(initial || (skills[0]?.folder ?? ""));
   const [reports, setReports] = useState<Report[] | null>(null);
   const [structure, setStructure] = useState<string[]>([]);
@@ -78,7 +81,7 @@ export default function Validator({ skills, initial }: Props) {
   return (
     <>
       <h1>Validador</h1>
-      <p className="muted">Reglas locales y «claude plugin validate». Sin IA y sin gastar cupo.</p>
+      <p className="muted">«Validar» usa reglas locales y «claude plugin validate», sin gastar cupo. La IA solo actúa con sus botones.</p>
       <div className="row filters">
         <select value={chosen} aria-label="Skill de la biblioteca" onChange={(e) => setChosen(e.target.value)}>
           {skills.map((s) => (
@@ -145,6 +148,8 @@ export default function Validator({ skills, initial }: Props) {
           </section>
         );
       })}
+
+      {skill && <Review key={skill.folder} library={library} skill={skill} skills={skills} onChanged={onChanged} />}
     </>
   );
 }

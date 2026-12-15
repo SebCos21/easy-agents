@@ -129,6 +129,11 @@ fn set_cover(library: String, folder: String, source: String) -> Result<(), Stri
 }
 
 #[tauri::command]
+fn set_cover_script(library: String, folder: String, script: String) -> Result<(), String> {
+    library::set_cover_script(Path::new(&library), &folder, &script)
+}
+
+#[tauri::command]
 fn remove_cover(library: String, folder: String) -> Result<(), String> {
     library::remove_cover(Path::new(&library), &folder)
 }
@@ -203,6 +208,7 @@ pub fn run() {
             list_skills,
             set_tags,
             set_cover,
+            set_cover_script,
             remove_cover,
             scan_source,
             import_skills,

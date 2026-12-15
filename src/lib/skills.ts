@@ -3,6 +3,8 @@ import { parse } from "yaml";
 export interface Cover {
   path: string;
   version: number;
+  /** Guion de la animación, si la portada es una. */
+  script?: string | null;
 }
 
 /** Lo que devuelve el backend por cada carpeta con SKILL.md. */

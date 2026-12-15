@@ -89,3 +89,27 @@ button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-ra
 @media (prefers-color-scheme: dark) { .badge.ok { color: #8fd16a; background: #1b2b14; } }
 .finding { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 h3 { font-size: 14px; margin: 12px 0 4px; }
+.ai h3 { margin-top: 16px; }
+.ai > button { margin-top: 4px; }
+.scene { display: flex; flex-direction: column; justify-content: center; gap: 2px; box-sizing: border-box; min-height: 128px; padding: 10px 12px; position: relative; background: var(--surface-2); text-align: left; font: 12px/18px "JetBrains Mono Variable", monospace; }
+.scene .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel .scene { display: flex; }
+.card .scene { height: auto; min-height: 128px; width: 100%; }
+.scene.player { min-height: 170px; font-size: 13px; line-height: 24px; border-radius: 8px; }
+.scene.player .line { white-space: normal; }
+.scene .pides { font-weight: 600; }
+.scene .hace { opacity: 0.75; }
+.scene-tag { position: absolute; top: 6px; right: 8px; font-size: 11px; line-height: 16px; opacity: 0.6; }
+.script { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.script label { display: flex; flex-direction: column; gap: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .card:hover .scene .line, .card:focus-visible .scene .line, .scene.player .line { animation: 5s infinite both; }
+  .card:hover .scene .line0, .card:focus-visible .scene .line0, .scene.player .line0 { animation-name: line0; }
+  .card:hover .scene .line1, .card:focus-visible .scene .line1, .scene.player .line1 { animation-name: line1; }
+  .card:hover .scene .line2, .card:focus-visible .scene .line2, .scene.player .line2 { animation-name: line2; }
+  .card:hover .scene .line3, .card:focus-visible .scene .line3, .scene.player .line3 { animation-name: line3; }
+}
+@keyframes line0 { 0% { opacity: 0; transform: translateY(6px); } 6%, 100% { opacity: 1; transform: none; } }
+@keyframes line1 { 0%, 18% { opacity: 0; transform: translateY(6px); } 26%, 100% { opacity: 1; transform: none; } }
+@keyframes line2 { 0%, 40% { opacity: 0; transform: translateY(6px); } 48%, 100% { opacity: 1; transform: none; } }
+@keyframes line3 { 0%, 60% { opacity: 0; transform: translateY(6px); } 68%, 100% { opacity: 1; transform: none; } }

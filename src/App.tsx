@@ -212,7 +212,7 @@ export default function App() {
             }}
           />
         ) : section === "validator" && library ? (
-          <Validator skills={skills} initial={selected ?? ""} />
+          <Validator library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
         ) : section === "import" && library ? (
           <Import library={library} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
         ) : current ? (
@@ -230,6 +230,7 @@ export default function App() {
             onTags={(list) => void change("set_tags", { folder: current.folder, tags: list })}
             onChooseCover={() => void chooseCover(current.folder)}
             onRemoveCover={() => void change("remove_cover", { folder: current.folder })}
+            onSaveScript={(script) => change("set_cover_script", { folder: current.folder, script })}
           />
         ) : (
           <>

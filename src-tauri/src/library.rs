@@ -12,7 +12,9 @@ use std::{
 const MAX_SKILL_BYTES: u64 = 1024 * 1024;
 const MAX_COVER_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_FILES: usize = 500;
-const COVER_EXTENSIONS: [&str; 7] = ["mp4", "webm", "gif", "png", "jpg", "jpeg", "webp"];
+const MAX_SCRIPT_BYTES: usize = 4000;
+/// `json` es el guion de una animación; no se puede subir como archivo.
+const COVER_EXTENSIONS: [&str; 8] = ["mp4", "webm", "gif", "png", "jpg", "jpeg", "webp", "json"];
 pub(crate) const APP_DIR: &str = ".easy-agents";
 
 type Tags = BTreeMap<String, Vec<String>>;
@@ -22,6 +24,8 @@ pub struct Cover {
     pub path: String,
     /// Fecha de modificación: cambia la dirección al reemplazar la portada.
     pub version: u64,
+    /// Guion de la animación, si la portada es una.
+    pub script: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -204,7 +208,13 @@ fn find_cover(root: &Path, folder: &str) -> Option<Cover> {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis() as u64);
+    let script = if extension(&path).as_deref() == Some("json") {
+        fs::read_to_string(&path).ok()
+    } else {
+        None
+    };
     Some(Cover {
+        script,
         path: path.to_string_lossy().into_owned(),
         version,
     })
@@ -213,7 +223,9 @@ fn find_cover(root: &Path, folder: &str) -> Option<Cover> {
 /// Copia `source` como portada. La anterior se quita solo si la copia salió bien.
 pub fn set_cover(root: &Path, folder: &str, source: &Path) -> Result<(), String> {
     check_folder(root, folder)?;
-    let ext = extension(source).ok_or("La portada debe ser MP4, WebM, GIF, PNG, JPG o WebP")?;
+    let ext = extension(source)
+        .filter(|e| e != "json")
+        .ok_or("La portada debe ser MP4, WebM, GIF, PNG, JPG o WebP")?;
     let fail = |e: std::io::Error| format!("No se puede guardar la portada: {e}");
     if fs::metadata(source).map_err(fail)?.len() > MAX_COVER_BYTES {
         return Err("La portada pesa más de 50 MB".into());
@@ -225,6 +237,21 @@ pub fn set_cover(root: &Path, folder: &str, source: &Path) -> Result<(), String>
     remove_cover(root, folder)?;
     // No usar `with_extension`: una carpeta como "a.b" perdería el ".b".
     fs::rename(&temp, dir.join(format!("{folder}.{ext}"))).map_err(fail)
+}
+
+/// Guarda el guion de una animación como portada.
+pub fn set_cover_script(root: &Path, folder: &str, script: &str) -> Result<(), String> {
+    check_folder(root, folder)?;
+    if script.len() > MAX_SCRIPT_BYTES || serde_json::from_str::<serde_json::Value>(script).is_err() {
+        return Err("El guion no es válido".into());
+    }
+    let fail = |e: std::io::Error| format!("No se puede guardar la portada: {e}");
+    let dir = covers_dir(root);
+    fs::create_dir_all(&dir).map_err(fail)?;
+    let temp = dir.join(format!("{folder}.tmp"));
+    fs::write(&temp, script).map_err(fail)?;
+    remove_cover(root, folder)?;
+    fs::rename(&temp, dir.join(format!("{folder}.json"))).map_err(fail)
 }
 
 /// Solo borra la copia que la app guardó en `.easy-agents/portadas`.
@@ -297,6 +324,21 @@ mod tests {
         assert!(read(&root).unwrap()[0].cover.is_none());
         assert!(gif.exists());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn saves_an_animation_script_as_cover() {
+        let root = temp_library("guion");
+        fs::write(root.join("x.json"), "{}").unwrap();
+        assert!(set_cover(&root, "buena", &root.join("x.json")).is_err());
+        assert!(set_cover_script(&root, "buena", "{roto").is_err());
+        assert!(set_cover_script(&root, "../buena", "{}").is_err());
+
+        set_cover_script(&root, "buena", r#"{"lines":[]}"#).unwrap();
+        let cover = read(&root).unwrap().remove(0).cover.unwrap();
+        fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(cover.script.as_deref(), Some(r#"{"lines":[]}"#));
     }
 
     #[test]

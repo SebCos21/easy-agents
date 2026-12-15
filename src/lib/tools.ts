@@ -25,7 +25,7 @@ export function parseTools(value: string): string[] {
 }
 
 /** Mantiene la forma que ya tenía el campo: lista YAML o texto. */
-export function formatTools(tools: string[], previous: string): string {
+export function formatTools(tools: string[], previous: string, separator = " "): string {
   if (tools.length === 0) return "";
-  return isList(previous) ? stringify(tools).trimEnd() : tools.join(" ");
+  return isList(previous) ? stringify(tools).trimEnd() : tools.join(separator);
 }

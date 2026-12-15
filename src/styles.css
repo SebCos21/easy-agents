@@ -1,15 +1,15 @@
 :root {
   color-scheme: light dark;
-  --primary: #0b6a7a; --on-primary: #fff; --secondary: #dceef1; --on-secondary: #0a4a55;
-  --bg: #f7f9fa; --surface: #fff; --surface-2: #edf2f3; --line: #d5dee1; --control: #738389;
-  --text: #132024; --text-2: #4f5f65; --warn: #8a5200; --warn-bg: #fdf1dc; --error: #b42318; --error-bg: #fdecea;
+  --primary: #ae5630; --on-primary: #fff; --secondary: #f6e4da; --on-secondary: #6e3016;
+  --bg: #faf9f5; --surface: #fff; --surface-2: #f0eee6; --line: #e3e0d5; --control: #807d74;
+  --text: #141413; --text-2: #57554f; --warn: #8a5200; --warn-bg: #fdf1dc; --error: #b42318; --error-bg: #fdecea;
   font: 14px/20px "Inter Variable", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #4fc3d4; --on-primary: #06252b; --secondary: #1e3a40; --on-secondary: #cdeff4;
-    --bg: #0f1416; --surface: #171e21; --surface-2: #20292d; --line: #2e3a3f; --control: #6b7c83;
-    --text: #e8eff1; --text-2: #9fb0b6; --warn: #f2b94b; --warn-bg: #332710; --error: #ff8f85; --error-bg: #3a1c1a;
+    --primary: #d97757; --on-primary: #141413; --secondary: #43291f; --on-secondary: #f7dccf;
+    --bg: #1f1e1d; --surface: #262624; --surface-2: #161615; --line: #3d3d3a; --control: #807d74;
+    --text: #faf9f5; --text-2: #b0aea5; --warn: #f2b94b; --warn-bg: #332710; --error: #ff8f85; --error-bg: #3a1c1a;
   }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -77,11 +77,10 @@ summary { cursor: pointer; font-weight: 500; }
 .files li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 button.help { width: 20px; height: 20px; padding: 0; margin-left: 6px; border-radius: 50%; font-size: 12px; line-height: 1; }
 .help-text { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.ai { border-color: #6d3fc4; }
-.ai h2 { color: #6d3fc4; }
+.ai { border-color: var(--text-2); }
+.ai h2 { color: var(--text); }
 .ai textarea { margin-top: 8px; }
 .ai .notice, .ai .error { margin: 8px 0 0; }
-@media (prefers-color-scheme: dark) { .ai { border-color: #b79cff; } .ai h2 { color: #b79cff; } }
 .badge { font-size: 12px; line-height: 16px; font-weight: 500; padding: 1px 8px; border-radius: 99px; white-space: nowrap; }
 .badge.warn { color: var(--warn); background: var(--warn-bg); }
 .badge.error { color: var(--error); background: var(--error-bg); }
@@ -119,7 +118,21 @@ h3 { font-size: 14px; margin: 12px 0 4px; }
 .segmented button:first-child { border-radius: 8px 0 0 8px; }
 .segmented button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
 .segmented button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.badge.level { color: var(--muted); background: var(--surface-2); vertical-align: middle; }
+.badge.level { color: var(--text-2); background: var(--surface-2); vertical-align: middle; }
 fieldset.tools { border: 0; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 fieldset.tools label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
 fieldset.tools input { width: auto; }
+input[type="checkbox"] { accent-color: var(--primary); }
+.grid li { position: relative; }
+.pick { position: absolute; top: 8px; left: 8px; z-index: 1; width: 16px; height: 16px; cursor: pointer; }
+.folders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.folders input { width: 200px; }
+.card.agent { border-top: 6px solid var(--line); min-height: 150px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+button.swatch { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+button.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--text); }
+button.swatch:disabled { opacity: 0.2; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; }
+label.inline { display: flex; gap: 8px; align-items: center; }
+.field label.inline input { width: auto; }

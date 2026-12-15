@@ -1,7 +1,7 @@
 import { isMap, parse, parseDocument, stringify } from "yaml";
 
 /** "map": bloque YAML; "bool": true o false; "text": una línea; "long": varias. */
-export type Kind = "text" | "long" | "bool" | "map";
+export type Kind = "text" | "long" | "bool" | "map" | "int" | "list" | "yaml";
 
 export interface Field {
   key: string;
@@ -103,13 +103,14 @@ function split(content: string): { frontmatter: string; body: string } {
 }
 
 /** Texto que muestra el formulario. Solo vale para un frontmatter que se puede leer. */
-export function toDraft(content: string, folder: string): Draft {
+export function toDraft(content: string, folder: string, fields: Field[] = FIELDS): Draft {
   const { frontmatter, body } = split(content);
   const data = (parse(frontmatter) ?? {}) as Record<string, unknown>;
   const values: Values = {};
-  for (const { key } of FIELDS) {
+  for (const { key, kind } of fields) {
     const value = data[key];
     if (value == null) values[key] = "";
+    else if (kind === "list" && Array.isArray(value)) values[key] = value.join(", ");
     else values[key] = typeof value === "object" ? stringify(value).trimEnd() : String(value);
   }
   values.name ||= folder;
@@ -118,8 +119,10 @@ export function toDraft(content: string, folder: string): Draft {
 
 function fieldValue({ key, kind }: Field, text: string, previous: unknown): unknown {
   if (kind === "bool") return text === "true" ? true : text === "false" ? false : text;
+  if (kind === "int") return /^\d+$/.test(text) ? Number(text) : text;
+  if (kind === "list") return text.split(/[\s,]+/).filter(Boolean);
   // Lo que ya era lista o mapa se sigue escribiendo como YAML.
-  if (kind === "map" || (previous != null && typeof previous === "object")) {
+  if (kind === "map" || kind === "yaml" || (previous != null && typeof previous === "object")) {
     let value: unknown;
     try {
       value = parse(text);
@@ -138,12 +141,12 @@ function fieldValue({ key, kind }: Field, text: string, previous: unknown): unkn
  * Escribe SKILL.md cambiando solo los campos que difieren de `original`,
  * para conservar el orden, los comentarios y los campos que la app no conoce.
  */
-export function buildContent(original: string, draft: Draft): string {
-  const before = original ? toDraft(original, "") : null;
+export function buildContent(original: string, draft: Draft, fields: Field[] = FIELDS): string {
+  const before = original ? toDraft(original, "", fields) : null;
   const doc = parseDocument(split(original).frontmatter);
   if (!isMap(doc.contents)) doc.contents = doc.createNode({}) as unknown as typeof doc.contents;
 
-  for (const def of FIELDS) {
+  for (const def of fields) {
     const text = draft.values[def.key]?.trim() ?? "";
     const present = doc.has(def.key);
     const unchanged = before && text === (before.values[def.key] ?? "").trim();

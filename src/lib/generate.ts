@@ -31,10 +31,10 @@ export function buildPrompt(request: string, draft: Draft): string {
 }
 
 /** Aplica la respuesta sin borrar lo que la IA dejó vacío. Devuelve qué cambió. */
-export function applyAnswer(draft: Draft, answer: Record<string, unknown>): { draft: Draft; changed: string[] } {
+export function applyAnswer(draft: Draft, answer: Record<string, unknown>, fields: { key: string }[] = FIELDS): { draft: Draft; changed: string[] } {
   const values = { ...draft.values };
   const changed: string[] = [];
-  for (const { key } of FIELDS) {
+  for (const { key } of fields) {
     const value = typeof answer[key] === "string" ? (answer[key] as string).trim() : "";
     if (value && value !== values[key]?.trim()) {
       values[key] = value;

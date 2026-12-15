@@ -2,11 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Agents from "./Agents";
+import AgentValidator from "./AgentValidator";
 import logoDark from "../assets/logo-oscuro.svg";
 import logoLight from "../assets/logo-claro.svg";
 import Cover, { playCover } from "./Cover";
 import Detail from "./Detail";
 import Editor from "./Editor";
+import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
 import { type Levels, parseLevels, projectName } from "./lib/levels";
@@ -24,7 +27,13 @@ export default function App() {
   const [library, setLibrary] = useState<string | null>(null);
   const [personal, setPersonal] = useState<string[]>([]);
   const latest = useRef("");
+  const [visit, setVisit] = useState(0);
+  const [validating, setValidating] = useState<"skill" | "agent">("skill");
+  const [agentsDir, setAgentsDir] = useState<string | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
+  const [groups, setGroups] = useState<Folders>(NO_FOLDERS);
+  const [folder, setFolder] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState("");
@@ -32,7 +41,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
-  const [section, setSection] = useState<"catalog" | "import" | "validator">("catalog");
+  const [section, setSection] = useState<"catalog" | "agents" | "import" | "validator">("catalog");
   const [state, setState] = useState<Status | "">("");
   /** "new" crea; "edit" edita la skill seleccionada. */
   const [editing, setEditing] = useState<"new" | "edit" | null>(null);
@@ -54,6 +63,8 @@ export default function App() {
       // Si ya se cambió de nivel, esta lectura no vale.
       if (latest.current !== path) return;
       setSkills(raw.map(toSkill).sort((a, b) => a.name.localeCompare(b.name, "es")));
+      const next = await invoke<Folders>("list_folders", { library: path });
+      if (latest.current === path) setGroups(next);
     } catch (e) {
       setSkills([]);
       setError(String(e));
@@ -66,6 +77,9 @@ export default function App() {
     let current = true;
     setLibrary(null);
     setSkills([]);
+    setGroups(NO_FOLDERS);
+    setFolder("");
+    setPicked([]);
     setError("");
     if (userLevel || project) {
       invoke<string>("level_dir", { project: project ?? null }).then(
@@ -74,6 +88,13 @@ export default function App() {
       );
     }
     return () => void (current = false);
+  }, [userLevel, project]);
+
+  useEffect(() => {
+    setAgentsDir(null);
+    if (userLevel || project) {
+      invoke<string>("agents_dir", { project: project ?? null }).then(setAgentsDir, (e) => setError(String(e)));
+    }
   }, [userLevel, project]);
 
   useEffect(() => {
@@ -93,8 +114,17 @@ export default function App() {
     () => new Map(skills.map((s) => [s.folder, status(validate({ ...s, problem: s.content ? undefined : s.problem }, { personal }))])),
     [skills, personal],
   );
-  const folders = state ? new Set(skills.filter((s) => states.get(s.folder) === state).map((s) => s.folder)) : undefined;
-  const visible = filterSkills(skills, { text, tag: activeTag, folders });
+  const activeFolder = groups.names.includes(folder) ? folder : "";
+  const allowed =
+    state || activeFolder
+      ? new Set(
+          skills
+            .filter((s) => (!state || states.get(s.folder) === state) && (!activeFolder || groups.items[s.folder] === activeFolder))
+            .map((s) => s.folder),
+        )
+      : undefined;
+  const visible = filterSkills(skills, { text, tag: activeTag, folders: allowed });
+  const chosen = picked.filter((p) => skills.some((s) => s.folder === p));
   const current = skills.find((s) => s.folder === selected);
 
   /** Ejecuta un cambio en el backend y vuelve a leer la biblioteca. */
@@ -158,6 +188,41 @@ export default function App() {
     });
   }
 
+  /** Cambia las carpetas; devuelve si salió bien. */
+  async function organize(command: string, args: Record<string, unknown>) {
+    if (!library) return false;
+    setActionError("");
+    setNotice("");
+    try {
+      await invoke(command, { library, ...args });
+      setGroups(await invoke<Folders>("list_folders", { library }));
+      return true;
+    } catch (e) {
+      setActionError(String(e));
+      return false;
+    }
+  }
+
+  function share(list: string[], filename: string) {
+    void act(async () => {
+      const destination = await save({
+        title: "Compartir skills",
+        defaultPath: `${filename.replace(/[<>:"/\\|?*]/g, "-")}.zip`,
+        filters: [{ name: "Archivo zip", extensions: ["zip"] }],
+      });
+      if (!destination) return;
+      await invoke("share_skills", { library, skills: list, destination });
+      return `Paquete con ${list.length} ${list.length === 1 ? "skill" : "skills"} guardado en ${destination}. Quien lo reciba lo abre con «Subir».`;
+    });
+  }
+
+  function deleteFolder(name: string) {
+    void act(async () => {
+      const sure = await ask(`Se quitará la carpeta «${name}». Sus skills no se borran.`, { title: "Eliminar carpeta", kind: "warning" });
+      if (sure && (await organize("rename_folder", { from: name, to: null }))) setFolder("");
+    });
+  }
+
   /** Si hay cambios sin guardar, pregunta antes de perderlos. */
   async function canLeave() {
     if (!dirty.current) return true;
@@ -173,8 +238,11 @@ export default function App() {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
-  async function go(view: "catalog" | "import" | "validator") {
-    if (await canLeave()) show(view);
+  async function go(view: "catalog" | "agents" | "import" | "validator") {
+    if (!(await canLeave())) return;
+    // El validador abre en lo que estabas viendo.
+    if (view === "validator" && section !== "validator") setValidating(section === "agents" ? "agent" : "skill");
+    show(view);
   }
 
   function deleteSkill(folder: string) {
@@ -191,8 +259,9 @@ export default function App() {
     });
   }
 
-  function show(view: "catalog" | "import" | "validator") {
+  function show(view: "catalog" | "agents" | "import" | "validator") {
     setEditing(null);
+    setVisit((n) => n + 1);
     setSection(view);
     // El validador abre la skill que estabas viendo.
     if (view !== "validator") setSelected(null);
@@ -220,13 +289,15 @@ export default function App() {
         <button aria-current={section === "catalog"} onClick={() => void go("catalog")}>
           Skills
         </button>
+        <button aria-current={section === "agents"} onClick={() => void go("agents")}>
+          Agentes
+        </button>
         <button aria-current={section === "import"} disabled={!library} onClick={() => void go("import")}>
           Subir
         </button>
         <button aria-current={section === "validator"} disabled={!library} onClick={() => void go("validator")}>
           Validador
         </button>
-        <span className="soon">Agentes · pronto</span>
       </nav>
       <main>
         {actionError && <p className="error" role="alert">✕ {actionError}</p>}
@@ -244,22 +315,40 @@ export default function App() {
                 if (leave) setEditing(null);
               })
             }
-            onSaved={async (folder) => {
+            onSaved={async (saved) => {
+              // Una skill nueva entra en la carpeta que se estaba viendo.
+              if (editing === "new" && activeFolder) await organize("move_to_folder", { skills: [saved], name: activeFolder });
               await load(library);
-              setSelected(folder);
+              setSelected(saved);
               setEditing(null);
               setNotice("Guardada");
             }}
           />
+        ) : section === "agents" ? (
+          <Agents key={visit} levels={levels} onLevels={(next) => void changeLevels(next)} onDirty={setDirty} canLeave={canLeave} />
         ) : section === "validator" && library ? (
           <>
           <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
-          <Validator key={library} userLevel={userLevel} library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
+          <div className="row levels">
+            <span className="segmented" role="group" aria-label="Qué validar">
+              <button aria-pressed={validating === "skill"} onClick={() => setValidating("skill")}>Skills</button>
+              <button aria-pressed={validating === "agent"} onClick={() => setValidating("agent")}>Agentes</button>
+            </span>
+          </div>
+          {validating === "skill" ? (
+            <Validator key={library} userLevel={userLevel} library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
+          ) : (
+            <>
+              <h1>Validador</h1>
+              <p className="muted">«Validar» usa reglas locales y «claude plugin validate», sin gastar cupo. La IA solo actúa con sus botones.</p>
+              <AgentValidator key={library} level={levels.level} project={levels.project || undefined} />
+            </>
+          )}
           </>
-        ) : section === "import" && library ? (
+        ) : section === "import" && library && agentsDir ? (
           <>
             <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
-            <Import key={library} library={library} level={levelName} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
+            <Import key={library} library={library} agentsDir={agentsDir} level={levelName} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
           </>
         ) : current ? (
           <Detail
@@ -315,6 +404,27 @@ export default function App() {
               </p>
             )}
 
+            {library && !error && (
+              <FolderBar
+                key={library}
+                folders={groups}
+                active={activeFolder}
+                skills={skills.map((s) => s.folder)}
+                chosen={chosen}
+                onActive={setFolder}
+                onAdd={(name) => organize("add_folder", { name })}
+                onRename={async (from, to) => {
+                  const done = await organize("rename_folder", { from, to });
+                  if (done) setFolder(to.trim());
+                  return done;
+                }}
+                onDelete={deleteFolder}
+                onMove={(name) => void organize("move_to_folder", { skills: chosen, name })}
+                onShare={share}
+                onClear={() => setPicked([])}
+              />
+            )}
+
             {skills.length > 0 && (
               <>
                 <div className="row filters">
@@ -347,6 +457,13 @@ export default function App() {
             <ul className="grid">
               {visible.map((skill) => (
                 <li key={skill.path}>
+                  <input
+                    type="checkbox"
+                    className="pick"
+                    aria-label={`Seleccionar ${skill.name}`}
+                    checked={chosen.includes(skill.folder)}
+                    onChange={(e) => setPicked(e.target.checked ? [...chosen, skill.folder] : chosen.filter((c) => c !== skill.folder))}
+                  />
                   <button
                     className="card"
                     onClick={() => setSelected(skill.folder)}
@@ -358,7 +475,8 @@ export default function App() {
                     {skill.cover && <Cover cover={skill.cover} />}
                     <span className="card-name">
                       <strong>{skill.name}</strong>
-                        <span className="badge level">{userLevel ? "Usuario" : "Proyecto"}</span>
+                      <span className="badge level">{userLevel ? "Usuario" : "Proyecto"}</span>
+                      {groups.items[skill.folder] && <span className="badge level">{groups.items[skill.folder]}</span>}
                       {states.get(skill.folder) !== "ok" && (
                         <span className={`badge ${states.get(skill.folder)}`}>{LABEL[states.get(skill.folder) ?? "ok"]}</span>
                       )}

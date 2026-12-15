@@ -32,7 +32,7 @@ const known = FIELDS.map((f) => f.key);
 const plainKey = (key: string) => key.toLowerCase().replace(/[-_]/g, "");
 
 /** Distancia de edición, para sugerir el campo bien escrito. */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const next = [i];

@@ -139,6 +139,16 @@ pub fn official(skill: &Path, folder: &str, work: &Path) -> Result<Vec<String>, 
     parse_report(&output)
 }
 
+/// Igual, con un agente: se copia a `.claude/agents` de una carpeta temporal.
+pub fn official_agent(agent: &Path, work: &Path) -> Result<Vec<String>, String> {
+    let agents = work.join(".claude").join("agents");
+    fs::create_dir_all(&agents).map_err(|e| e.to_string())?;
+    let name = agent.file_name().ok_or("Archivo no válido")?;
+    fs::copy(agent, agents.join(name)).map_err(|e| e.to_string())?;
+    let output = claude::run(&["plugin", "validate", "--strict", "--json", ".claude/agents"], "", work)?;
+    parse_report(&output)
+}
+
 fn parse_report(output: &str) -> Result<Vec<String>, String> {
     let report: Value = serde_json::from_str(output.trim()).map_err(|_| {
         "Tu versión de Claude Code no tiene el validador (hace falta la 2.1.233 o posterior)"
@@ -155,7 +165,7 @@ fn parse_report(output: &str) -> Result<Vec<String>, String> {
         }
     }
     if messages.is_empty() && report["success"].as_bool() != Some(true) {
-        messages.push("El validador oficial rechazó la skill sin dar detalle".into());
+        messages.push("El validador oficial lo rechazó sin dar detalle".into());
     }
     Ok(messages)
 }

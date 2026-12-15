@@ -16,7 +16,7 @@ const MAX_FILES: usize = 500;
 const MAX_SCRIPT_BYTES: usize = 4000;
 /// `json` es el guion de una animación; no se puede subir como archivo.
 const COVER_EXTENSIONS: [&str; 8] = ["mp4", "webm", "gif", "png", "jpg", "jpeg", "webp", "json"];
-pub(crate) const APP_DIR: &str = ".easy-agents";
+pub const APP_DIR: &str = ".easy-agents";
 
 type Tags = BTreeMap<String, Vec<String>>;
 
@@ -28,7 +28,7 @@ pub fn set_meta_base(path: PathBuf) {
 }
 
 /// Sin carpeta de datos (pruebas), queda junto a las skills.
-fn meta_dir(root: &Path) -> PathBuf {
+pub(crate) fn meta_dir(root: &Path) -> PathBuf {
     match META_BASE.get() {
         Some(base) => base.join(key(root)),
         None => root.join(APP_DIR),
@@ -50,6 +50,7 @@ pub fn carry_metadata(source: &Path, root: &Path, from: &str, to: &str) -> Resul
     if old == meta_dir(root) || !old.is_dir() {
         return Ok(());
     }
+    crate::folders::carry(&old, root, from, to)?;
     if let Some(list) = read_tags_in(&old)?.remove(from) {
         set_tags(root, to, list)?;
     }
@@ -59,6 +60,11 @@ pub fn carry_metadata(source: &Path, root: &Path, from: &str, to: &str) -> Resul
     if let Some(cover) = covers_in(&old.join("portadas"), from).into_iter().next() {
         let fail = |e: std::io::Error| format!("No se puede copiar la portada: {e}");
         let ext = extension(&cover).ok_or("Portada no válida")?;
+        // Puede venir de otra persona: mismos límites que al ponerla a mano.
+        let limit = if ext == "json" { MAX_SCRIPT_BYTES as u64 } else { MAX_COVER_BYTES };
+        if fs::metadata(&cover).map_err(fail)?.len() > limit {
+            return Err("La portada pesa demasiado".into());
+        }
         fs::create_dir_all(covers_dir(root)).map_err(fail)?;
         fs::copy(&cover, covers_dir(root).join(format!("{to}.{ext}"))).map_err(fail)?;
     }
@@ -166,7 +172,7 @@ fn tags_file(root: &Path) -> PathBuf {
 }
 
 /// Un archivo dañado es un error: tratarlo como vacío borraría las etiquetas al guardar.
-fn read_tags(root: &Path) -> Result<Tags, String> {
+pub(crate) fn read_tags(root: &Path) -> Result<Tags, String> {
     read_tags_in(&meta_dir(root))
 }
 
@@ -202,6 +208,7 @@ pub(crate) fn move_metadata(
         }
         write_tags(root, &tags)?;
     }
+    crate::folders::follow(root, from, to)?;
     for cover in cover_files(root, from) {
         match (to, extension(&cover)) {
             (Some(to), Some(ext)) => fs::rename(&cover, covers_dir(root).join(format!("{to}.{ext}")))
@@ -235,7 +242,7 @@ fn covers_dir(root: &Path) -> PathBuf {
     meta_dir(root).join("portadas")
 }
 
-fn cover_files(root: &Path, folder: &str) -> Vec<PathBuf> {
+pub(crate) fn cover_files(root: &Path, folder: &str) -> Vec<PathBuf> {
     covers_in(&covers_dir(root), folder)
 }
 
@@ -250,7 +257,7 @@ fn covers_in(dir: &Path, folder: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-fn extension(path: &Path) -> Option<String> {
+pub(crate) fn extension(path: &Path) -> Option<String> {
     let ext = path.extension()?.to_str()?.to_lowercase();
     COVER_EXTENSIONS.contains(&ext.as_str()).then_some(ext)
 }

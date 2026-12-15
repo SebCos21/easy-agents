@@ -1,7 +1,10 @@
+mod agents;
 mod claude;
 mod edit;
+mod folders;
 mod inspect;
 mod levels;
+mod share;
 mod library;
 mod transfer;
 
@@ -14,6 +17,7 @@ struct Scan {
     /// Carpeta leída: la elegida o la descarga temporal del repositorio.
     root: String,
     found: Vec<transfer::Candidate>,
+    agents: Vec<agents::Candidate>,
 }
 
 /// Carpeta personal. `EASY_AGENTS_HOME` permite probar sin tocar la real.
@@ -28,6 +32,94 @@ fn user_home(app: &AppHandle) -> Result<PathBuf, String> {
 fn level_dir(app: AppHandle, project: Option<String>) -> Result<String, String> {
     let dir = levels::skills_dir(&user_home(&app)?, project.as_deref().map(Path::new))?;
     Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn agents_dir(app: AppHandle, project: Option<String>) -> Result<String, String> {
+    let skills = levels::skills_dir(&user_home(&app)?, project.as_deref().map(Path::new))?;
+    Ok(skills.with_file_name("agents").to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn list_agents(dir: String) -> Vec<agents::RawAgent> {
+    agents::list(Path::new(&dir))
+}
+
+#[tauri::command]
+fn create_agent(dir: String, name: String, content: String) -> Result<String, String> {
+    levels::ensure(Path::new(&dir))?;
+    agents::create(Path::new(&dir), &name, &content)
+}
+
+#[tauri::command]
+fn save_agent(dir: String, file: String, content: String, expected: String, name: Option<String>) -> Result<String, String> {
+    let root = Path::new(&dir);
+    let saved = agents::save(root, &file, &content, &expected, name.as_deref())?;
+    if saved != file {
+        folders::follow(root, &file, Some(&saved))?;
+    }
+    Ok(saved)
+}
+
+#[tauri::command]
+async fn delete_agent(dir: String, file: String) -> Result<(), String> {
+    background(move || {
+        let root = Path::new(&dir);
+        to_recycle_bin(&agents::check_file(root, &file)?)?;
+        folders::follow(root, &file, None)
+    })
+    .await
+}
+
+fn file_name(path: &Path) -> Result<&str, String> {
+    path.file_name().and_then(|n| n.to_str()).ok_or_else(|| "Nombre de archivo no válido".into())
+}
+
+#[tauri::command]
+fn repo_has_agent(repo: String, file: String) -> Result<bool, String> {
+    let target = transfer::repo_skills(Path::new(&repo))?.with_file_name("agents");
+    Ok(target.join(file_name(Path::new(&file))?).exists())
+}
+
+#[tauri::command]
+async fn copy_agent(dir: String, file: String, repo: String, overwrite: bool) -> Result<String, String> {
+    background(move || {
+        let source = agents::check_file(Path::new(&dir), &file)?;
+        let target = transfer::repo_skills(Path::new(&repo))?.with_file_name("agents");
+        agents::copy(&source, &target, file_name(&source)?, overwrite, &to_recycle_bin)
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+fn export_agent(dir: String, file: String, destination: String) -> Result<(), String> {
+    let source = agents::check_file(Path::new(&dir), &file)?;
+    // El diálogo de guardar ya preguntó antes de reemplazar.
+    std::fs::copy(source, destination).map(|_| ()).map_err(|e| format!("No se puede exportar: {e}"))
+}
+
+#[tauri::command]
+async fn import_agents(dir: String, root: String, items: Vec<Item>, overwrite: bool) -> Result<(), String> {
+    background(move || {
+        let (root, target) = (Path::new(&root), Path::new(&dir));
+        levels::ensure(target)?;
+        for item in &items {
+            let source = agents::check_file(root, &item.relative)?;
+            agents::copy(&source, target, &item.name, overwrite, &to_recycle_bin)?;
+            if let Some(inside) = item.relative.strip_prefix("agents/") {
+                folders::carry(&root.join(library::APP_DIR).join("agentes"), target, inside, &item.name)
+                    .map_err(|e| format!("Importados, pero sin carpetas: {e}"))?;
+            }
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn share_agents(dir: String, files: Vec<String>, destination: String) -> Result<(), String> {
+    background(move || share::create_agents(Path::new(&dir), &files, Path::new(&destination))).await
 }
 
 #[tauri::command]
@@ -50,23 +142,40 @@ async fn background<T: Send + 'static>(
 
 #[tauri::command]
 async fn scan_source(app: AppHandle, library: String, source: String) -> Result<Scan, String> {
-    let download = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("descarga");
+    let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
     background(move || {
-        let root = if source.contains("://") {
+        let download = fresh_download(&cache)?;
+        let zipped = source.to_lowercase().ends_with(".zip") && Path::new(&source).is_file();
+        // Un `.md` suelto es un agente.
+        let single = !source.contains("://") && Path::new(&source).is_file() && !zipped;
+        let root = if zipped {
+            share::extract(Path::new(&source), &download)?;
+            download
+        } else if source.contains("://") {
             transfer::check_url(&source)?;
-            // Solo se borra la descarga anterior, dentro de la caché de la app.
-            if download.exists() {
-                remove_download(&download)?;
-            }
             transfer::clone(&source, &download)?;
             download
         } else {
             PathBuf::from(source)
         };
-        let found = transfer::scan(&root, Path::new(&library))?;
-        Ok(Scan { root: root.to_string_lossy().into_owned(), found })
+        let found = if single { Vec::new() } else { transfer::scan(&root, Path::new(&library))? };
+        let (root, agents) = agents::scan(&root);
+        Ok(Scan { root: root.to_string_lossy().into_owned(), found, agents })
     })
     .await
+}
+
+/// Carpeta nueva para cada búsqueda: la anterior puede estar ocupada por otra ventana o programa.
+fn fresh_download(cache: &Path) -> Result<PathBuf, String> {
+    // Solo se borran descargas anteriores, dentro de la caché de la app.
+    for entry in std::fs::read_dir(cache).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("descarga") {
+            // Si sigue ocupada se borrará en otra búsqueda.
+            let _ = remove_download(&entry.path());
+        }
+    }
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+    Ok(cache.join(format!("descarga-{stamp}")))
 }
 
 /// Git marca sus objetos como solo lectura y Windows no deja borrarlos así.
@@ -83,7 +192,7 @@ fn remove_download(dir: &Path) -> Result<(), String> {
         }
     }
     writable(dir);
-    std::fs::remove_dir_all(dir).map_err(|e| format!("No se puede limpiar la descarga anterior: {e}"))
+    std::fs::remove_dir_all(dir).map_err(|e| format!("No se puede limpiar la descarga: {e}"))
 }
 
 #[derive(serde::Deserialize)]
@@ -139,6 +248,32 @@ async fn export_skill(library: String, folder: String, destination: String) -> R
         transfer::export_zip(&Path::new(&library).join(&folder), &folder, Path::new(&destination))
     })
     .await
+}
+
+#[tauri::command]
+fn list_folders(library: String) -> Result<folders::Folders, String> {
+    folders::read(Path::new(&library))
+}
+
+#[tauri::command]
+fn add_folder(library: String, name: String) -> Result<(), String> {
+    levels::ensure(Path::new(&library))?;
+    folders::add(Path::new(&library), &name)
+}
+
+#[tauri::command]
+fn rename_folder(library: String, from: String, to: Option<String>) -> Result<(), String> {
+    folders::rename(Path::new(&library), &from, to.as_deref())
+}
+
+#[tauri::command]
+fn move_to_folder(library: String, skills: Vec<String>, name: Option<String>) -> Result<(), String> {
+    folders::assign(Path::new(&library), &skills, name.as_deref())
+}
+
+#[tauri::command]
+async fn share_skills(library: String, skills: Vec<String>, destination: String) -> Result<(), String> {
+    background(move || share::create(Path::new(&library), &skills, Path::new(&destination))).await
 }
 
 #[tauri::command]
@@ -236,6 +371,20 @@ fn personal_skills(app: AppHandle) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+async fn official_validate_agent(app: AppHandle, dir: String, file: String) -> Result<Vec<String>, String> {
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+    let work = app.path().app_cache_dir().map_err(|e| e.to_string())?.join(format!("validar-{stamp}"));
+    background(move || {
+        let source = agents::check_file(Path::new(&dir), &file)?;
+        let result = inspect::official_agent(&source, &work);
+        // Es una copia temporal en la caché: si no se puede borrar, no afecta al resultado.
+        let _ = std::fs::remove_dir_all(&work);
+        result
+    })
+    .await
+}
+
+#[tauri::command]
 async fn official_validate(app: AppHandle, path: String, folder: String) -> Result<Vec<String>, String> {
     // Carpeta nueva en cada revisión: otra ventana o un proceso anterior puede tener ocupada la de antes.
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
@@ -263,6 +412,21 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             level_dir,
             agent_names,
+            agents_dir,
+            list_agents,
+            create_agent,
+            save_agent,
+            delete_agent,
+            repo_has_agent,
+            copy_agent,
+            export_agent,
+            import_agents,
+            share_agents,
+            list_folders,
+            add_folder,
+            rename_folder,
+            move_to_folder,
+            share_skills,
             list_skills,
             set_tags,
             set_cover,
@@ -284,6 +448,7 @@ pub fn run() {
             ask_claude,
             inspect_path,
             personal_skills,
+            official_validate_agent,
             official_validate
         ])
         .run(tauri::generate_context!())

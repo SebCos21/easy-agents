@@ -39,14 +39,14 @@ export function Choice({ id, value, options, custom, onChange }: ChoiceProps) {
   );
 }
 
-export function Tools({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function Tools({ id, value, separator, onChange }: { id: string; value: string; separator?: string; onChange: (value: string) => void }) {
   const tools = parseTools(value);
   const extra = tools.filter((t) => !KNOWN_TOOLS.includes(t));
   const [typed, setTyped] = useState(() => extra.join(" "));
   // Si el valor cambió desde fuera (IA o «Deshacer»), manda el valor.
   const text = parseTools(typed).filter((t) => !KNOWN_TOOLS.includes(t)).join("\n") === extra.join("\n") ? typed : extra.join(" ");
 
-  const write = (next: string[]) => onChange(formatTools([...new Set(next)], value));
+  const write = (next: string[]) => onChange(formatTools([...new Set(next)], value, separator));
 
   return (
     <div id={id}>

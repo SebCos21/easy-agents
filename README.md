@@ -1,18 +1,20 @@
 # easy-agents
 
-Aplicación de escritorio para Windows que reúne tus **skills de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
+Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Versión 0.1.0. Todavía no gestiona agentes: es lo siguiente.
+En desarrollo hacia la versión 0.2.0. Falta generar el instalador de la 0.2.0.
 
 ## Qué hace
 
-- **Catálogo:** muestra tus skills, con búsqueda y filtros por etiqueta y por estado.
+- **Catálogo:** muestra tus skills, con búsqueda, carpetas y filtros por etiqueta y por estado.
+- **Agentes:** crear, editar, eliminar, subir y exportar, con herramientas, modelo y color.
+- **Compartir:** una carpeta o las skills que marques, en un `.zip` con sus etiquetas, carpetas y portadas.
 - **Portadas:** un video, GIF o imagen tuyos, o una animación corta generada con IA.
 - **Crear y editar:** formulario con todos los campos, obligatorios con asterisco y un botón `?` con un ejemplo en cada uno.
-- **Subir:** importa skills desde una carpeta o un repositorio (local o URL de GitHub).
+- **Subir:** importa skills desde un `.zip`, una carpeta o un repositorio (local o URL de GitHub).
 - **Sacar:** copia una skill a un repositorio (`.claude/skills/`) o la exporta en `.zip`.
-- **Validador:** encuentra los errores habituales sin gastar nada.
-- **IA (opcional):** escribe un borrador, evalúa una skill, diagnostica un error y crea la animación.
+- **Validador:** encuentra los errores habituales de skills y agentes sin gastar nada.
+- **IA (opcional):** escribe el borrador de una skill o un agente, los evalúa, diagnostica errores y crea la animación.
 
 ## Qué necesitas
 
@@ -85,11 +87,27 @@ Lo que creas, editas o borras aquí cambia lo que Claude ve. Si una skill se lla
 | Ver qué hace | Haz clic en su tarjeta |
 | Ponerle etiquetas o portada | En el detalle. La portada admite MP4, WebM, GIF, PNG, JPG o WebP de hasta 50 MB |
 | Usarla en otro proyecto | **Copiar a un repositorio** y elige la carpeta del proyecto |
-| Enviársela a alguien | **Exportar .zip** |
+| Agruparlas | **+ Carpeta**, marca las tarjetas y usa **Mover a…**. No mueve archivos en disco |
+| Compartir varias | **Compartir carpeta** o **Compartir seleccionadas**, y envía el `.zip` |
+| Recibir un paquete | **Subir** → **Elegir .zip**, marca lo que quieras e importa |
+| Enviar una sola para claude.ai | **Exportar .zip** |
 | Crearla | **+ Nueva skill**. Con "Crear con IA" describes lo que quieres y revisas el resultado antes de guardar |
 | Editarla o borrarla | **Editar** o **Eliminar** en el detalle. Borrar envía a la papelera |
-| Traer skills | **Subir**: elige carpeta o pega la URL, marca las que quieras e importa |
+| Traer skills | **Subir**: elige `.zip` o carpeta, o pega la URL, marca las que quieras e importa |
 | Saber por qué falla | **Validador** → Validar. Para un diagnóstico, describe el problema y pulsa **Diagnosticar** |
+
+## Agentes
+
+Un agente es un archivo `.md` en `~/.claude/agents/` (Usuario) o `<proyecto>/.claude/agents/` (Proyecto). Si se llama igual en los dos niveles, **gana el de Proyecto** (al revés que en las skills).
+
+- En **Agentes** → **+ Nuevo agente** rellenas nombre, descripción e indicación del sistema (con asterisco) y eliges herramientas, modelo y color.
+- Sin marcar herramientas, el agente hereda todas. Dale solo las que necesite.
+- El color no se repite dentro de una carpeta.
+- "Que Claude lo use sin pedirlo" añade "Use proactively" a la descripción.
+- Las carpetas y el compartir funcionan como en las skills. **Subir** recibe `.zip`, `.md`, carpetas y repositorios, y muestra skills y agentes juntos.
+- Los agentes integrados (Explore, Plan y general-purpose) no se editan.
+- **Crear con IA** rellena el formulario y la indicación; revisas y guardas. No añade `hooks`, servidores MCP ni `bypassPermissions` si no los pides.
+- **Validador** → **Agentes**: avisa de campos mal escritos, herramientas, modelo o color no válidos, nombres repetidos, color repetido en la carpeta, falta de formato de salida y otros hábitos que hacen rendir peor al agente. La IA puede evaluarlo o diagnosticar un problema.
 
 ## La IA y tu privacidad
 

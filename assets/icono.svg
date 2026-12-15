@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="easy-agents">
+  <title>easy-agents</title>
+  <rect width="256" height="256" rx="56" fill="#0B6A7A"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="32" stroke-linejoin="round" d="M56 124H192A68 68 0 1 0 124 192"/>
+  <rect x="160" y="160" width="48" height="48" rx="10" fill="#B79CFF"/>
+</svg>

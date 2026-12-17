@@ -10,6 +10,7 @@ import Cover, { playCover } from "./Cover";
 import Detail from "./Detail";
 import Editor from "./Editor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
+import FolderCards from "./FolderCards";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
 import { type Levels, parseLevels, projectName } from "./lib/levels";
@@ -30,7 +31,6 @@ export default function App() {
   const latest = useRef("");
   const [visit, setVisit] = useState(0);
   const [validating, setValidating] = useState<"skill" | "agent">("skill");
-  const [agentsDir, setAgentsDir] = useState<string | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [groups, setGroups] = useState<Folders>(NO_FOLDERS);
   const [folder, setFolder] = useState("");
@@ -92,13 +92,6 @@ export default function App() {
   }, [userLevel, project]);
 
   useEffect(() => {
-    setAgentsDir(null);
-    if (userLevel || project) {
-      invoke<string>("agents_dir", { project: project ?? null }).then(setAgentsDir, (e) => setError(String(e)));
-    }
-  }, [userLevel, project]);
-
-  useEffect(() => {
     if (library) void load(library);
   }, [library, load]);
 
@@ -124,7 +117,10 @@ export default function App() {
             .map((s) => s.folder),
         )
       : undefined;
-  const visible = filterSkills(skills, { text, tag: activeTag, folders: allowed });
+  // Sin filtros, las skills de una carpeta solo se ven al abrirla.
+  const browsing = !activeFolder && !text.trim() && !state && !activeTag;
+  const matching = filterSkills(skills, { text, tag: activeTag, folders: allowed });
+  const visible = browsing ? matching.filter((s) => !groups.items[s.folder]) : matching;
   const chosen = picked.filter((p) => skills.some((s) => s.folder === p));
   const current = skills.find((s) => s.folder === selected);
 
@@ -293,7 +289,7 @@ export default function App() {
         <button aria-current={section === "agents"} onClick={() => void go("agents")}>
           Agentes
         </button>
-        <button aria-current={section === "import"} disabled={!library} onClick={() => void go("import")}>
+        <button aria-current={section === "import"} onClick={() => void go("import")}>
           Subir
         </button>
         <button aria-current={section === "validator"} disabled={!library} onClick={() => void go("validator")}>
@@ -348,10 +344,19 @@ export default function App() {
             </>
           )}
           </>
-        ) : section === "import" && library && agentsDir ? (
+        ) : section === "import" ? (
           <>
-            <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
-            <Import key={library} library={library} agentsDir={agentsDir} level={levelName} existing={skills.map((s) => s.folder)} onImported={() => load(library)} />
+            <Import
+              levels={levels}
+              onProjects={(projects) => {
+                const next = { ...levels, projects, project: projects.includes(levels.project) ? levels.project : (projects[0] ?? "") };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+                setLevels(next);
+              }}
+              onImported={async () => {
+                if (library) await load(library);
+              }}
+            />
           </>
         ) : current ? (
           <Detail
@@ -439,7 +444,7 @@ export default function App() {
                     ))}
                   </select>
                   <span className="muted small" role="status">
-                    {visible.length} de {skills.length}
+                    {browsing ? `${skills.length} skills` : `${visible.length} de ${skills.length}`}
                   </span>
                 </div>
                 {tags.length > 0 && (
@@ -453,11 +458,24 @@ export default function App() {
                     ))}
                   </ul>
                 )}
-                {visible.length === 0 && <p className="muted">Ninguna skill coincide. Cambia el texto o quita el filtro.</p>}
+                {!browsing && visible.length === 0 && <p className="muted">Ninguna skill coincide. Cambia el texto o quita el filtro.</p>}
               </>
             )}
 
+            {activeFolder && (
+              <p className="crumbs">
+                <button className="link" onClick={() => setFolder("")}>← Todas</button> / <strong>{activeFolder}</strong>
+              </p>
+            )}
             <ul className="grid">
+              {browsing && (
+                <FolderCards
+                  names={groups.names}
+                  count={(name) => skills.filter((s) => groups.items[s.folder] === name).length}
+                  noun={["skill", "skills"]}
+                  onOpen={setFolder}
+                />
+              )}
               {visible.map((skill) => (
                 <li key={skill.path}>
                   <input

@@ -3,6 +3,7 @@ import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AgentEditor from "./AgentEditor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
+import FolderCards from "./FolderCards";
 import LevelBar from "./LevelBar";
 import { type Agent, COLORS, type RawAgent, takenColors, toAgent } from "./lib/agents";
 import { type Levels, projectName } from "./lib/levels";
@@ -72,8 +73,12 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
 
   const activeFolder = groups.names.includes(folder) ? folder : "";
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  // Sin búsqueda, los agentes de una carpeta solo se ven al abrirla.
+  const browsing = !activeFolder && words.length === 0;
   const visible = agents.filter(
-    (a) => (!activeFolder || groups.items[a.file] === activeFolder) && words.every((w) => `${a.name} ${a.description}`.toLowerCase().includes(w)),
+    (a) =>
+      (activeFolder ? groups.items[a.file] === activeFolder : !browsing || !groups.items[a.file]) &&
+      words.every((w) => `${a.name} ${a.description}`.toLowerCase().includes(w)),
   );
   const chosen = picked.filter((p) => agents.some((a) => a.file === p));
   const current = agents.find((a) => a.file === selected);
@@ -282,12 +287,25 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
       {agents.length > 0 && (
         <div className="row filters">
           <input type="search" value={text} aria-label="Buscar" placeholder="Buscar por nombre o descripción" onChange={(e) => setText(e.target.value)} />
-          <span className="muted small" role="status">{visible.length} de {agents.length}</span>
+          <span className="muted small" role="status">{browsing ? `${agents.length} agentes` : `${visible.length} de ${agents.length}`}</span>
         </div>
       )}
       {dir && agents.length === 0 && !error && <p className="muted">Todavía no hay agentes en este nivel. Crea uno o tráelos con «Subir».</p>}
 
+      {activeFolder && (
+        <p className="crumbs">
+          <button className="link" onClick={() => setFolder("")}>← Todos</button> / <strong>{activeFolder}</strong>
+        </p>
+      )}
       <ul className="grid">
+        {browsing && (
+          <FolderCards
+            names={groups.names}
+            count={(name) => agents.filter((a) => groups.items[a.file] === name).length}
+            noun={["agente", "agentes"]}
+            onOpen={setFolder}
+          />
+        )}
         {visible.map((agent) => (
           <li key={agent.file}>
             <input

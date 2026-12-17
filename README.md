@@ -2,16 +2,16 @@
 
 Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Versión 0.2.0.
+Versión 0.2.1.
 
 ## Qué hace
 
-- **Catálogo:** muestra tus skills, con búsqueda, carpetas y filtros por etiqueta y por estado.
+- **Catálogo:** muestra tus skills, con búsqueda, carpetas y filtros por etiqueta y por estado. Las carpetas aparecen como una tarjeta; lo que tienen dentro se ve al abrirlas o al buscar.
 - **Agentes:** crear, editar, eliminar, subir y exportar, con herramientas, modelo y color.
 - **Compartir:** una carpeta o las skills que marques, en un `.zip` con sus etiquetas, carpetas y portadas.
 - **Portadas:** un video, GIF o imagen tuyos, o una animación corta generada con IA.
 - **Crear y editar:** formulario con todos los campos, obligatorios con asterisco y un botón `?` con un ejemplo en cada uno.
-- **Subir:** importa skills desde un `.zip`, una carpeta o un repositorio (local o URL de GitHub).
+- **Subir:** importa skills y agentes desde un `.zip`, una carpeta o un repositorio (local o URL de GitHub), a Usuario o al proyecto que elijas, y dentro de una carpeta.
 - **Sacar:** copia una skill a un repositorio (`.claude/skills/`) o la exporta en `.zip`.
 - **Validador:** encuentra los errores habituales de skills y agentes sin gastar nada.
 - **IA (opcional):** escribe el borrador de una skill o un agente, los evalúa, diagnostica errores y crea la animación.
@@ -58,7 +58,7 @@ La primera vez tarda varios minutos y descarga lo necesario.
 
 ### 3. Instala
 
-Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.0_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.1_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
 
 El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
 
@@ -93,7 +93,8 @@ Lo que creas, editas o borras aquí cambia lo que Claude ve. Si una skill se lla
 | Enviar una sola para claude.ai | **Exportar .zip** |
 | Crearla | **+ Nueva skill**. Con "Crear con IA" describes lo que quieres y revisas el resultado antes de guardar |
 | Editarla o borrarla | **Editar** o **Eliminar** en el detalle. Borrar envía a la papelera |
-| Traer skills | **Subir**: elige `.zip` o carpeta, o pega la URL, marca las que quieras e importa |
+| Traer skills | **Subir**: elige el destino (Usuario o un proyecto), luego `.zip`, carpeta o URL. Marca las que quieras (**Marcar todas** / **Ninguna**), elige la carpeta donde quedan e importa |
+| Por qué alguna no viene marcada | Debajo lo dice: ya existe en el destino, el nombre se repite o el `.md` no parece un agente. Los avisos ⚠ no impiden importar |
 | Saber por qué falla | **Validador** → Validar. Para un diagnóstico, describe el problema y pulsa **Diagnosticar** |
 
 ## Agentes

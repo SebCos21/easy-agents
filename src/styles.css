@@ -23,7 +23,10 @@ nav button[aria-current="true"] { background: var(--secondary); color: var(--on-
 button:disabled { opacity: 0.5; cursor: default; }
 .notice { background: var(--secondary); color: var(--on-secondary); padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; overflow-wrap: anywhere; }
 .check { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: flex-start; overflow-wrap: anywhere; }
-.check input { margin-top: 3px; }
+.check input { flex: none; width: 20px; height: 20px; margin-top: 1px; cursor: pointer; }
+.check .reason { color: var(--text-2); font-style: italic; }
+.into { align-items: center; margin-top: 12px; }
+.into input { flex: 1; min-width: 160px; }
 .soon, .muted { color: var(--text-2); }
 main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 4px 28px 24px; }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
@@ -124,7 +127,7 @@ fieldset.tools label { display: inline-flex; gap: 6px; align-items: center; font
 fieldset.tools input { width: auto; }
 input[type="checkbox"] { accent-color: var(--primary); }
 .grid li { position: relative; }
-.pick { position: absolute; top: 8px; left: 8px; z-index: 1; width: 16px; height: 16px; cursor: pointer; }
+.pick { position: absolute; top: 8px; left: 8px; z-index: 1; width: 20px; height: 20px; cursor: pointer; }
 .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .folders input { width: 200px; }
 .card.agent { border-top: 6px solid var(--line); min-height: 150px; }
@@ -143,3 +146,9 @@ label.inline { display: flex; gap: 8px; align-items: center; }
 .titlebar button.close:hover { background: #c42b1c; color: #fff; }
 .titlebar button:focus-visible { outline-offset: -2px; }
 .titlebar svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+.card.folder { min-height: 150px; background: var(--surface-2); }
+.card.folder svg { width: 56px; height: 46px; margin: 22px auto 0; fill: var(--secondary); stroke: var(--primary); stroke-width: 2; }
+.crumbs { margin: 4px 0 12px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 8px; }
+.two > div { min-width: 0; }
+.two h3 { margin: 8px 0; }

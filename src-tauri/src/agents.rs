@@ -13,6 +13,8 @@ use crate::transfer::{check_name, Discard};
 
 const MAX_BYTES: u64 = 1024 * 1024;
 const MAX_AGENTS: usize = 300;
+/// Al buscar en un repositorio se miran muchos más `.md` (documentación, README) que agentes.
+const MAX_WALK: usize = 20_000;
 const MAX_DEPTH: usize = 8;
 
 #[derive(Serialize)]
@@ -46,19 +48,19 @@ fn is_markdown(path: &Path) -> bool {
 }
 
 /// Todos los `.md` de `dir`, sin seguir enlaces.
-fn markdown(dir: &Path, prefix: &str, depth: usize, skip_skills: bool, out: &mut Vec<String>) {
+fn markdown(dir: &Path, prefix: &str, depth: usize, skip_skills: bool, limit: usize, out: &mut Vec<String>) {
     if depth > MAX_DEPTH || (skip_skills && has_exact_skill_file(dir)) {
         return;
     }
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        if out.len() >= MAX_AGENTS {
+        if out.len() >= limit {
             return;
         }
         let Ok(kind) = entry.file_type() else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
         let relative = format!("{prefix}{name}");
         if kind.is_dir() && !matches!(name.as_str(), ".git" | "node_modules" | APP_DIR) {
-            markdown(&entry.path(), &format!("{relative}/"), depth + 1, skip_skills, out);
+            markdown(&entry.path(), &format!("{relative}/"), depth + 1, skip_skills, limit, out);
         } else if kind.is_file() && is_markdown(&entry.path()) {
             out.push(relative);
         }
@@ -67,7 +69,7 @@ fn markdown(dir: &Path, prefix: &str, depth: usize, skip_skills: bool, out: &mut
 
 pub fn list(dir: &Path) -> Vec<RawAgent> {
     let mut files = Vec::new();
-    markdown(dir, "", 0, false, &mut files);
+    markdown(dir, "", 0, false, MAX_AGENTS, &mut files);
     files.sort();
     files
         .into_iter()
@@ -100,7 +102,7 @@ pub fn scan(source: &Path) -> (PathBuf, Vec<Candidate>) {
         (root, if is_markdown(source) { vec![name] } else { Vec::new() })
     } else {
         let mut files = Vec::new();
-        markdown(source, "", 0, true, &mut files);
+        markdown(source, "", 0, true, MAX_WALK, &mut files);
         (source.to_path_buf(), files)
     };
     files.sort();
@@ -110,6 +112,7 @@ pub fn scan(source: &Path) -> (PathBuf, Vec<Candidate>) {
             let content = read_text(&root.join(&relative)).ok()?;
             looks_like_agent(&content).then_some(Candidate { relative, content })
         })
+        .take(MAX_AGENTS)
         .collect();
     (root, found)
 }
@@ -229,5 +232,21 @@ mod tests {
         assert_eq!(scan(&dir.join("uno.md")).1.len(), 1);
         assert!(copy(&dir.join("uno.md"), &dir, "uno.md", true, &|_| Ok(())).is_err());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn finds_agents_among_many_documents() {
+        let root = std::env::temp_dir().join(format!("easy-agents-scan-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::create_dir_all(root.join("zz/.claude/agents")).unwrap();
+        for n in 0..400 {
+            fs::write(root.join(format!("docs/nota-{n}.md")), "# Nota\n").unwrap();
+        }
+        fs::write(root.join("zz/.claude/agents/revisor.md"), "---\nname: revisor\ndescription: Revisa\n---\nx\n").unwrap();
+        let (_, found) = scan(&root);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].relative, "zz/.claude/agents/revisor.md");
     }
 }

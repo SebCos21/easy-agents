@@ -11,9 +11,10 @@ import Detail from "./Detail";
 import Editor from "./Editor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import FolderCards from "./FolderCards";
+import { childrenOf, countIn, parentOf, under } from "./lib/folders";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
-import { type Levels, parseLevels, projectName } from "./lib/levels";
+import { basePath, emptyHint, type Levels, levelBadge, levelName as nameOf, levelNote, parseLevels } from "./lib/levels";
 import TitleBar from "./TitleBar";
 import Validator, { LABEL } from "./Validator";
 import { filterSkills, type RawSkill, type Skill, toSkill } from "./lib/skills";
@@ -52,8 +53,9 @@ export default function App() {
   }, []);
 
   const userLevel = levels.level === "user";
-  const project = userLevel ? undefined : levels.project || undefined;
-  const levelName = userLevel ? "Usuario" : project ? `Proyecto: ${projectName(project)}` : "Proyecto";
+  /** Carpeta del proyecto o de la biblioteca; sin ella, el nivel de usuario. */
+  const project = basePath(levels);
+  const levelName = nameOf(levels);
 
   const load = useCallback(async (path: string) => {
     latest.current = path;
@@ -97,9 +99,10 @@ export default function App() {
 
   // En un proyecto, una skill de usuario con el mismo nombre le gana.
   useEffect(() => {
-    if (userLevel) setPersonal([]);
+    // Solo en un proyecto una skill de usuario con el mismo nombre le gana.
+    if (levels.level !== "project") setPersonal([]);
     else invoke<string[]>("personal_skills").then(setPersonal, () => setPersonal([]));
-  }, [userLevel, library]);
+  }, [levels.level, library]);
 
   const tags = [...new Set(skills.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b, "es"));
   const activeTag = tags.includes(tag) ? tag : "";
@@ -113,14 +116,14 @@ export default function App() {
     state || activeFolder
       ? new Set(
           skills
-            .filter((s) => (!state || states.get(s.folder) === state) && (!activeFolder || groups.items[s.folder] === activeFolder))
+            .filter((s) => (!state || states.get(s.folder) === state) && (!activeFolder || under(groups.items[s.folder] ?? "", activeFolder)))
             .map((s) => s.folder),
         )
       : undefined;
-  // Sin filtros, las skills de una carpeta solo se ven al abrirla.
-  const browsing = !activeFolder && !text.trim() && !state && !activeTag;
+  // Sin filtros se navega por carpetas: cada una muestra sus subcarpetas y lo que tiene directamente.
+  const browsing = !text.trim() && !state && !activeTag;
   const matching = filterSkills(skills, { text, tag: activeTag, folders: allowed });
-  const visible = browsing ? matching.filter((s) => !groups.items[s.folder]) : matching;
+  const visible = browsing ? matching.filter((s) => (groups.items[s.folder] ?? "") === activeFolder) : matching;
   const chosen = picked.filter((p) => skills.some((s) => s.folder === p));
   const current = skills.find((s) => s.folder === selected);
 
@@ -215,8 +218,8 @@ export default function App() {
 
   function deleteFolder(name: string) {
     void act(async () => {
-      const sure = await ask(`Se quitará la carpeta «${name}». Sus skills no se borran.`, { title: "Eliminar carpeta", kind: "warning" });
-      if (sure && (await organize("rename_folder", { from: name, to: null }))) setFolder("");
+      const sure = await ask(`Se quitará la carpeta «${name}». Sus skills y carpetas no se borran: pasan a la carpeta de arriba.`, { title: "Eliminar carpeta", kind: "warning" });
+      if (sure && (await organize("rename_folder", { from: name, to: null }))) setFolder(parentOf(name));
     });
   }
 
@@ -335,12 +338,12 @@ export default function App() {
             </span>
           </div>
           {validating === "skill" ? (
-            <Validator key={library} userLevel={userLevel} library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
+            <Validator key={library} userLevel={levels.level !== "project"} library={library} skills={skills} initial={selected ?? ""} onChanged={() => load(library)} />
           ) : (
             <>
               <h1>Validador</h1>
               <p className="muted">«Validar» usa reglas locales y «claude plugin validate», sin gastar cupo. La IA solo actúa con sus botones.</p>
-              <AgentValidator key={library} level={levels.level} project={levels.project || undefined} />
+              <AgentValidator key={library} level={levels.level} project={levels.level === "user" ? levels.project || undefined : project} />
             </>
           )}
           </>
@@ -348,8 +351,8 @@ export default function App() {
           <>
             <Import
               levels={levels}
-              onProjects={(projects) => {
-                const next = { ...levels, projects, project: projects.includes(levels.project) ? levels.project : (projects[0] ?? "") };
+              onSave={(saved) => {
+                const next = { ...levels, projects: saved.projects, library: saved.library, project: saved.projects.includes(levels.project) ? levels.project : (saved.projects[0] ?? "") };
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
                 setLevels(next);
               }}
@@ -382,8 +385,8 @@ export default function App() {
               <div>
                 <h1>Skills</h1>
                 <p className="muted">
-                  {library ?? "Añade la carpeta de un proyecto."}
-                  {library && (userLevel ? " · valen en todos tus proyectos" : " · solo en este proyecto")}
+                  {library ?? emptyHint(levels.level)}
+                  {library && levelNote(levels.level)}
                 </p>
               </div>
               <div className="actions">
@@ -423,7 +426,7 @@ export default function App() {
                 onAdd={(name) => organize("add_folder", { name })}
                 onRename={async (from, to) => {
                   const done = await organize("rename_folder", { from, to });
-                  if (done) setFolder(to.trim());
+                  if (done && (activeFolder === from || activeFolder.startsWith(`${from}/`))) setFolder(to + activeFolder.slice(from.length));
                   return done;
                 }}
                 onDelete={deleteFolder}
@@ -444,7 +447,7 @@ export default function App() {
                     ))}
                   </select>
                   <span className="muted small" role="status">
-                    {browsing ? `${skills.length} skills` : `${visible.length} de ${skills.length}`}
+                    {browsing ? `${visible.length} aquí · ${skills.length} en total` : `${visible.length} de ${skills.length}`}
                   </span>
                 </div>
                 {tags.length > 0 && (
@@ -462,16 +465,12 @@ export default function App() {
               </>
             )}
 
-            {activeFolder && (
-              <p className="crumbs">
-                <button className="link" onClick={() => setFolder("")}>← Todas</button> / <strong>{activeFolder}</strong>
-              </p>
-            )}
             <ul className="grid">
               {browsing && (
                 <FolderCards
-                  names={groups.names}
-                  count={(name) => skills.filter((s) => groups.items[s.folder] === name).length}
+                  names={childrenOf(groups.names, activeFolder)}
+                  count={(name) => countIn(groups.items, name)}
+                  subfolders={(name) => childrenOf(groups.names, name).length}
                   noun={["skill", "skills"]}
                   onOpen={setFolder}
                 />
@@ -496,7 +495,7 @@ export default function App() {
                     {skill.cover && <Cover cover={skill.cover} />}
                     <span className="card-name">
                       <strong>{skill.name}</strong>
-                      <span className="badge level">{userLevel ? "Usuario" : "Proyecto"}</span>
+                      <span className="badge level">{levelBadge(levels.level)}</span>
                       {groups.items[skill.folder] && <span className="badge level">{groups.items[skill.folder]}</span>}
                       {states.get(skill.folder) !== "ok" && (
                         <span className={`badge ${states.get(skill.folder)}`}>{LABEL[states.get(skill.folder) ?? "ok"]}</span>

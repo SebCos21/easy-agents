@@ -3,14 +3,15 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useState } from "react";
 import type { Folders } from "./FolderBar";
 import LevelBar from "./LevelBar";
+import { pretty } from "./lib/folders";
 import { type Agent, toAgent } from "./lib/agents";
-import { type Levels, projectName } from "./lib/levels";
+import { basePath, emptyHint, type Levels, levelName } from "./lib/levels";
 import { type Candidate, type Found, repeatedNames, riskNotes, toFound } from "./lib/skills";
 
 interface Props {
   levels: Levels;
-  /** Guarda la lista de proyectos cuando se añade o se quita uno aquí. */
-  onProjects: (projects: string[]) => void;
+  /** Guarda la lista de proyectos y la carpeta de la biblioteca cuando cambian aquí. */
+  onSave: (next: Levels) => void;
   onImported: () => Promise<void>;
 }
 
@@ -51,8 +52,9 @@ const sourceName = (source: string) =>
   source.replace(/[\\/]+$/, "").split(/[\\/]/).pop()?.replace(/\.(git|zip|md)$/i, "") ?? "";
 
 /** Importa skills y agentes de un .zip, una carpeta, un repositorio o un .md. */
-export default function Import({ levels, onProjects, onImported }: Props) {
-  const [target, setTarget] = useState<Levels>(levels);
+export default function Import({ levels, onSave, onImported }: Props) {
+  // Por defecto lo subido va a la biblioteca, si ya tiene carpeta.
+  const [target, setTarget] = useState<Levels>(levels.library ? { ...levels, level: "library" } : levels);
   const [destination, setDestination] = useState<Destination | null>(null);
   const [source, setSource] = useState("");
   const [scan, setScan] = useState<Scan | null>(null);
@@ -63,11 +65,11 @@ export default function Import({ levels, onProjects, onImported }: Props) {
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
 
-  const project = target.level === "project" ? target.project : "";
-  const targetName = target.level === "user" ? "Usuario (todos tus proyectos)" : project ? `el proyecto ${projectName(project)}` : "";
+  const base = basePath(target) ?? "";
+  const targetName = target.level === "user" ? "Usuario (todos tus proyectos)" : base ? levelName(target) : "";
 
-  async function readDestination(level: "user" | "project", project: string): Promise<Destination> {
-    const arg = { project: level === "user" ? null : project };
+  async function readDestination(level: Levels["level"], base: string): Promise<Destination> {
+    const arg = { project: level === "user" ? null : base };
     const [library, agentsDir] = await Promise.all([invoke<string>("level_dir", arg), invoke<string>("agents_dir", arg)]);
     const [skills, agents, skillFolders, agentFolders] = await Promise.all([
       invoke<{ folder: string }[]>("list_skills", { library }),
@@ -82,13 +84,13 @@ export default function Import({ levels, onProjects, onImported }: Props) {
   useEffect(() => {
     let current = true;
     setDestination(null);
-    if (target.level === "project" && !project) return;
-    readDestination(target.level, project).then(
+    if (target.level !== "user" && !base) return;
+    readDestination(target.level, base).then(
       (next) => current && setDestination(next),
       (e) => current && setError(String(e)),
     );
     return () => void (current = false);
-  }, [target.level, project]);
+  }, [target.level, base]);
 
   // Se recalcula al cambiar de destino: lo que «ya existe» depende de él.
   const found = useMemo<Found[]>(
@@ -213,11 +215,11 @@ export default function Import({ levels, onProjects, onImported }: Props) {
           await invoke("move_to_folder", { library: dir, skills: list, name });
         }
       }
-      setDestination(await readDestination(target.level, project));
+      setDestination(await readDestination(target.level, base));
       await onImported();
       setScan(null);
       const list = [...skills.map((f) => f.folder), ...picked.map((a) => a.name)].join(", ");
-      setDone(`Importado en ${target.level === "user" ? "Usuario" : `el proyecto ${projectName(project)}`}${into ? `, carpeta «${into}»` : ""}: ${list}`);
+      setDone(`Importado en ${levelName(target)}${into ? `, carpeta «${into}»` : ""}: ${list}`);
     });
   }
 
@@ -244,16 +246,16 @@ export default function Import({ levels, onProjects, onImported }: Props) {
       <section className="panel">
         <h2>Destino</h2>
         <p className="muted small">
-          <strong>Usuario</strong>: sirven en todos tus proyectos. <strong>Proyecto</strong>: solo en el proyecto que elijas.
+          <strong>Biblioteca</strong>: tu catálogo, en la carpeta que elegiste (por ejemplo en el disco E). <strong>Usuario</strong>: sirven en todos tus proyectos, pero se guardan en el disco del sistema. <strong>Proyecto</strong>: solo en el proyecto que elijas.
         </p>
         <LevelBar
           state={target}
           onChange={(next) => {
             setTarget(next);
-            if (next.projects.join("\n") !== levels.projects.join("\n")) onProjects(next.projects);
+            if (next.projects.join("\n") !== levels.projects.join("\n") || next.library !== levels.library) onSave(next);
           }}
         />
-        {target.level === "project" && !project && <p className="muted">Añade la carpeta del proyecto.</p>}
+        {target.level !== "user" && !base && <p className="muted">{emptyHint(target.level)}</p>}
       </section>
 
       <form
@@ -375,12 +377,12 @@ export default function Import({ levels, onProjects, onImported }: Props) {
             <select id="into" value={folder} onChange={(e) => setFolder(e.target.value)}>
               <option value="">Sin carpeta</option>
               {destination?.folders.map((name) => (
-                <option key={name} value={name}>{name}</option>
+                <option key={name} value={name}>{pretty(name)}</option>
               ))}
               <option value={NEW}>Nueva carpeta…</option>
             </select>
             {folder === NEW && (
-              <input value={newFolder} maxLength={40} aria-label="Nombre de la carpeta nueva" placeholder="Nombre de la carpeta" onChange={(e) => setNewFolder(e.target.value)} />
+              <input value={newFolder} maxLength={120} aria-label="Nombre de la carpeta nueva" placeholder="Nombre, o Diseño/ASCII para una carpeta dentro de otra" onChange={(e) => setNewFolder(e.target.value)} />
             )}
           </div>
           <p className="muted small">Se guardarán en {targetName || "el proyecto que elijas"}.</p>

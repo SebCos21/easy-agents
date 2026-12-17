@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { addProject, type Levels, projectName, removeProject } from "./lib/levels";
+import { addProject, type Levels, projectName, removeProject, setLibrary } from "./lib/levels";
 
 interface Props {
   state: Levels;
@@ -13,9 +13,17 @@ export default function LevelBar({ state, onChange }: Props) {
     if (path) onChange(addProject(state, path));
   }
 
+  async function chooseLibrary() {
+    const path = await open({ directory: true, title: "Carpeta de tu biblioteca (por ejemplo en el disco E)", defaultPath: state.library || "E:\\" });
+    if (path) onChange(setLibrary(state, path));
+  }
+
   return (
     <div className="row levels">
       <span className="segmented" role="group" aria-label="Nivel">
+        <button aria-pressed={state.level === "library"} title="Tu catálogo, en la carpeta que elijas" onClick={() => onChange({ ...state, level: "library" })}>
+          Biblioteca
+        </button>
         <button aria-pressed={state.level === "user"} onClick={() => onChange({ ...state, level: "user" })}>
           Usuario
         </button>
@@ -23,6 +31,12 @@ export default function LevelBar({ state, onChange }: Props) {
           Proyecto
         </button>
       </span>
+      {state.level === "library" && (
+        <>
+          {state.library && <span className="muted small path" title={state.library}>{state.library}</span>}
+          <button onClick={() => void chooseLibrary()}>{state.library ? "Cambiar carpeta" : "Elegir carpeta de la biblioteca"}</button>
+        </>
+      )}
       {state.level === "project" && (
         <>
           {state.projects.length > 0 && (

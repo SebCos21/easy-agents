@@ -2,11 +2,11 @@
 
 Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Versión 0.2.1.
+Versión 0.2.2.
 
 ## Qué hace
 
-- **Catálogo:** muestra tus skills, con búsqueda, carpetas y filtros por etiqueta y por estado. Las carpetas aparecen como una tarjeta; lo que tienen dentro se ve al abrirlas o al buscar.
+- **Catálogo:** muestra tus skills, con búsqueda, carpetas y filtros por etiqueta y por estado. Las carpetas aparecen como una tarjeta y pueden tener otras dentro; lo que tienen se ve al abrirlas o al buscar.
 - **Agentes:** crear, editar, eliminar, subir y exportar, con herramientas, modelo y color.
 - **Compartir:** una carpeta o las skills que marques, en un `.zip` con sus etiquetas, carpetas y portadas.
 - **Portadas:** un video, GIF o imagen tuyos, o una animación corta generada con IA.
@@ -58,7 +58,7 @@ La primera vez tarda varios minutos y descarga lo necesario.
 
 ### 3. Instala
 
-Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.1_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.2_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
 
 El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
 
@@ -66,18 +66,20 @@ Para pasárselo a otra persona basta con enviarle ese `.exe`: no necesita Node n
 
 ## Primeros pasos
 
-easy-agents trabaja con las carpetas reales de Claude Code, en dos niveles:
+easy-agents trabaja con tres lugares:
 
-| Nivel | Carpeta | Vale para |
+| Nivel | Carpeta | Para qué sirve |
 |---|---|---|
-| **Usuario** | `~/.claude/skills/` | Todos tus proyectos |
-| **Proyecto** | `<proyecto>/.claude/skills/` | Solo ese proyecto |
+| **Biblioteca** | La que elijas, por ejemplo `E:\mis-skills` (dentro usa `.claude/skills` y `.claude/agents`) | Tu catálogo. Todo lo que subes llega aquí por defecto. Claude **no** la usa hasta que copies algo a un proyecto |
+| **Usuario** | `~/.claude/skills/` | Lo que Claude usa en todos tus proyectos (queda en el disco del sistema) |
+| **Proyecto** | `<proyecto>/.claude/skills/` | Lo que Claude usa solo en ese proyecto |
 
-1. Abre la app: en **Usuario** verás las skills que ya tienes.
-2. Para un proyecto, pulsa **Proyecto** y **Añadir proyecto**, y elige su carpeta.
-3. Pulsa **+ Nueva skill** o **Subir** para añadir skills al nivel elegido.
+1. La primera vez, en **Biblioteca** pulsa **Elegir carpeta de la biblioteca** y escoge una carpeta en el disco que prefieras (por ejemplo, otro disco con más espacio). Puedes cambiarla después con **Cambiar carpeta**; no mueve lo que ya había.
+2. Pulsa **+ Nueva skill** o **Subir** para añadir skills a la biblioteca.
+3. Cuando un proyecto las necesite, ábrela en la biblioteca y usa **Copiar a un repositorio**, y elige la carpeta del proyecto.
+4. Para ver lo que Claude usa ya, pulsa **Usuario**, o **Proyecto** y **Añadir proyecto**.
 
-Lo que creas, editas o borras aquí cambia lo que Claude ve. Si una skill se llama igual en los dos niveles, gana la de Usuario.
+Lo que creas, editas o borras en Usuario o Proyecto cambia lo que Claude ve. Si una skill se llama igual en los dos niveles, gana la de Usuario.
 
 ## Cómo usar cada parte
 
@@ -87,7 +89,7 @@ Lo que creas, editas o borras aquí cambia lo que Claude ve. Si una skill se lla
 | Ver qué hace | Haz clic en su tarjeta |
 | Ponerle etiquetas o portada | En el detalle. La portada admite MP4, WebM, GIF, PNG, JPG o WebP de hasta 50 MB |
 | Usarla en otro proyecto | **Copiar a un repositorio** y elige la carpeta del proyecto |
-| Agruparlas | **+ Carpeta**, marca las tarjetas y usa **Mover a…**. No mueve archivos en disco |
+| Agruparlas | **+ Carpeta**, marca las tarjetas y usa **Mover a…**. Una carpeta puede tener otras dentro (abre la carpeta y pulsa **+ Carpeta aquí dentro**, o escribe `Diseño/ASCII`). Con **Mover carpeta a…** la cambias de sitio con todo lo que tiene. No mueve archivos en disco |
 | Compartir varias | **Compartir carpeta** o **Compartir seleccionadas**, y envía el `.zip` |
 | Recibir un paquete | **Subir** → **Elegir .zip**, marca lo que quieras e importa |
 | Enviar una sola para claude.ai | **Exportar .zip** |

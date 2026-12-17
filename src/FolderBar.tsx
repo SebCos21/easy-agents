@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { join, leaf, membersOf, moveTargets, parentOf, pretty, SEP } from "./lib/folders";
 
 export interface Folders {
   names: string[];
@@ -10,13 +11,14 @@ export const NO_FOLDERS: Folders = { names: [], items: {} };
 interface Props {
   kind?: "skills" | "agentes";
   folders: Folders;
-  /** Carpeta que se está viendo; vacía para todas. */
+  /** Carpeta que se está viendo; vacía para la raíz. */
   active: string;
   /** Skills que existen en el nivel. */
   skills: string[];
   chosen: string[];
   onActive: (name: string) => void;
-  onAdd: (name: string) => Promise<boolean>;
+  onAdd: (path: string) => Promise<boolean>;
+  /** Renombra o mueve: recibe la ruta nueva completa. */
   onRename: (from: string, to: string) => Promise<boolean>;
   onDelete: (name: string) => void;
   onMove: (name: string | null) => void;
@@ -27,11 +29,12 @@ interface Props {
 export default function FolderBar({ kind = "skills", folders, active, skills, chosen, onActive, onAdd, onRename, onDelete, onMove, onShare, onClear }: Props) {
   /** Nombre que se escribe: carpeta nueva o nuevo nombre. */
   const [naming, setNaming] = useState<{ rename: boolean; value: string } | null>(null);
-  const members = (name: string) => skills.filter((s) => folders.items[s] === name);
+  const members = (name: string) => membersOf(folders.items, name).filter((s) => skills.includes(s));
+  const crumbs = active ? active.split(SEP).map((name, i, all) => ({ name, path: all.slice(0, i + 1).join(SEP) })) : [];
 
   async function confirm() {
     if (!naming) return;
-    const done = naming.rename ? await onRename(active, naming.value) : await onAdd(naming.value);
+    const done = naming.rename ? await onRename(active, join(parentOf(active), naming.value)) : await onAdd(join(active, naming.value));
     if (done) setNaming(null);
   }
 
@@ -42,10 +45,13 @@ export default function FolderBar({ kind = "skills", folders, active, skills, ch
         <button className="chip" aria-pressed={!active} onClick={() => onActive("")}>
           Todas
         </button>
-        {folders.names.map((name) => (
-          <button key={name} className="chip" aria-pressed={name === active} onClick={() => onActive(name === active ? "" : name)}>
-            {name} ({members(name).length})
-          </button>
+        {crumbs.map((c, i) => (
+          <span key={c.path} className="folders">
+            <span className="muted">/</span>
+            <button className="chip" aria-pressed={i === crumbs.length - 1} onClick={() => onActive(c.path)}>
+              {c.name}
+            </button>
+          </span>
         ))}
         {naming ? (
           <form
@@ -55,14 +61,39 @@ export default function FolderBar({ kind = "skills", folders, active, skills, ch
               void confirm();
             }}
           >
-            <input autoFocus value={naming.value} maxLength={40} aria-label="Nombre de la carpeta" placeholder="Nombre de la carpeta" onChange={(e) => setNaming({ ...naming, value: e.target.value })} />
+            <input
+              autoFocus
+              value={naming.value}
+              maxLength={40}
+              aria-label="Nombre de la carpeta"
+              placeholder={naming.rename ? "Nuevo nombre" : active ? `Carpeta dentro de ${leaf(active)}` : "Nombre de la carpeta"}
+              onChange={(e) => setNaming({ ...naming, value: e.target.value })}
+            />
             <button className="primary" disabled={!naming.value.trim()}>Guardar</button>
             <button type="button" onClick={() => setNaming(null)}>Cancelar</button>
           </form>
         ) : (
           <>
-            <button className="chip" onClick={() => setNaming({ rename: false, value: "" })}>+ Carpeta</button>
-            {active && <button className="link" onClick={() => setNaming({ rename: true, value: active })}>Renombrar</button>}
+            <button className="chip" onClick={() => setNaming({ rename: false, value: "" })}>
+              {active ? "+ Carpeta aquí dentro" : "+ Carpeta"}
+            </button>
+            {active && <button className="link" onClick={() => setNaming({ rename: true, value: leaf(active) })}>Renombrar</button>}
+            {active && (
+              <select
+                value=""
+                aria-label="Mover la carpeta a"
+                onChange={(e) => {
+                  const to = e.target.value;
+                  void onRename(active, to === SEP ? leaf(active) : join(to, leaf(active)));
+                }}
+              >
+                <option value="" disabled>Mover carpeta a…</option>
+                {parentOf(active) && <option value={SEP}>Raíz (sin carpeta)</option>}
+                {moveTargets(folders.names, active).map((name) => (
+                  <option key={name} value={name}>{pretty(name)}</option>
+                ))}
+              </select>
+            )}
             {active && <button className="link" onClick={() => onDelete(active)}>Eliminar carpeta</button>}
           </>
         )}
@@ -70,7 +101,7 @@ export default function FolderBar({ kind = "skills", folders, active, skills, ch
       {skills.length > 0 && (
         <div className="folders">
           {active && (
-            <button disabled={members(active).length === 0} onClick={() => onShare(members(active), active)}>
+            <button disabled={members(active).length === 0} onClick={() => onShare(members(active), leaf(active))}>
               Compartir carpeta
             </button>
           )}
@@ -79,12 +110,12 @@ export default function FolderBar({ kind = "skills", folders, active, skills, ch
           </button>
           {chosen.length > 0 && (
             <>
-              <select value="" aria-label="Mover a carpeta" onChange={(e) => onMove(e.target.value === "/" ? null : e.target.value)}>
+              <select value="" aria-label="Mover a carpeta" onChange={(e) => onMove(e.target.value === SEP ? null : e.target.value)}>
                 <option value="" disabled>Mover a…</option>
                 {folders.names.map((name) => (
-                  <option key={name} value={name}>{name}</option>
+                  <option key={name} value={name}>{pretty(name)}</option>
                 ))}
-                <option value="/">Sin carpeta</option>
+                <option value={SEP}>Sin carpeta</option>
               </select>
               <button className="link" onClick={onClear}>Quitar selección</button>
             </>

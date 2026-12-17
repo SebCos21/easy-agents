@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AgentEditor from "./AgentEditor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import FolderCards from "./FolderCards";
+import { childrenOf, countIn, parentOf, under } from "./lib/folders";
 import LevelBar from "./LevelBar";
 import { type Agent, COLORS, type RawAgent, takenColors, toAgent } from "./lib/agents";
-import { type Levels, projectName } from "./lib/levels";
+import { basePath, emptyHint, type Levels, levelBadge, levelName as nameOf, levelNote } from "./lib/levels";
 
 interface Props {
   levels: Levels;
@@ -19,8 +20,8 @@ interface Props {
 /** Catálogo, detalle y editor de agentes del nivel elegido. */
 export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
   const userLevel = levels.level === "user";
-  const project = userLevel ? undefined : levels.project || undefined;
-  const levelName = userLevel ? "Usuario" : project ? `Proyecto: ${projectName(project)}` : "Proyecto";
+  const project = basePath(levels);
+  const levelName = nameOf(levels);
 
   const [dir, setDir] = useState<string | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -73,11 +74,11 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
 
   const activeFolder = groups.names.includes(folder) ? folder : "";
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  // Sin búsqueda, los agentes de una carpeta solo se ven al abrirla.
-  const browsing = !activeFolder && words.length === 0;
+  // Sin búsqueda se navega por carpetas: cada una muestra sus subcarpetas y lo que tiene directamente.
+  const browsing = words.length === 0;
   const visible = agents.filter(
     (a) =>
-      (activeFolder ? groups.items[a.file] === activeFolder : !browsing || !groups.items[a.file]) &&
+      (browsing ? (groups.items[a.file] ?? "") === activeFolder : !activeFolder || under(groups.items[a.file] ?? "", activeFolder)) &&
       words.every((w) => `${a.name} ${a.description}`.toLowerCase().includes(w)),
   );
   const chosen = picked.filter((p) => agents.some((a) => a.file === p));
@@ -116,8 +117,8 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
 
   function deleteFolder(name: string) {
     void act(async () => {
-      const sure = await ask(`Se quitará la carpeta «${name}». Sus agentes no se borran.`, { title: "Eliminar carpeta", kind: "warning" });
-      if (sure && (await organize("rename_folder", { from: name, to: null }))) setFolder("");
+      const sure = await ask(`Se quitará la carpeta «${name}». Sus agentes y carpetas no se borran: pasan a la carpeta de arriba.`, { title: "Eliminar carpeta", kind: "warning" });
+      if (sure && (await organize("rename_folder", { from: name, to: null }))) setFolder(parentOf(name));
     });
   }
 
@@ -251,8 +252,8 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
         <div>
           <h1>Agentes</h1>
           <p className="muted">
-            {dir ?? "Añade la carpeta de un proyecto."}
-            {dir && (userLevel ? " · valen en todos tus proyectos" : " · solo en este proyecto")}
+            {dir ?? emptyHint(levels.level)}
+            {dir && levelNote(levels.level)}
           </p>
         </div>
         <div className="actions">
@@ -274,7 +275,7 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
           onAdd={(name) => organize("add_folder", { name })}
           onRename={async (from, to) => {
             const done = await organize("rename_folder", { from, to });
-            if (done) setFolder(to.trim());
+            if (done && (activeFolder === from || activeFolder.startsWith(`${from}/`))) setFolder(to + activeFolder.slice(from.length));
             return done;
           }}
           onDelete={deleteFolder}
@@ -287,21 +288,17 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
       {agents.length > 0 && (
         <div className="row filters">
           <input type="search" value={text} aria-label="Buscar" placeholder="Buscar por nombre o descripción" onChange={(e) => setText(e.target.value)} />
-          <span className="muted small" role="status">{browsing ? `${agents.length} agentes` : `${visible.length} de ${agents.length}`}</span>
+          <span className="muted small" role="status">{browsing ? `${visible.length} aquí · ${agents.length} en total` : `${visible.length} de ${agents.length}`}</span>
         </div>
       )}
       {dir && agents.length === 0 && !error && <p className="muted">Todavía no hay agentes en este nivel. Crea uno o tráelos con «Subir».</p>}
 
-      {activeFolder && (
-        <p className="crumbs">
-          <button className="link" onClick={() => setFolder("")}>← Todos</button> / <strong>{activeFolder}</strong>
-        </p>
-      )}
       <ul className="grid">
         {browsing && (
           <FolderCards
-            names={groups.names}
-            count={(name) => agents.filter((a) => groups.items[a.file] === name).length}
+            names={childrenOf(groups.names, activeFolder)}
+            count={(name) => countIn(groups.items, name)}
+            subfolders={(name) => childrenOf(groups.names, name).length}
             noun={["agente", "agentes"]}
             onOpen={setFolder}
           />
@@ -319,7 +316,7 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
               <span className="card-name">
                 <strong>{agent.name}</strong>
                 <span className="muted small clamp">{agent.description}</span>
-                <span className="badge level">{userLevel ? "Usuario" : "Proyecto"}</span>
+                <span className="badge level">{levelBadge(levels.level)}</span>
                 {agent.model && <span className="badge level">{agent.model}</span>}
                 {groups.items[agent.file] && <span className="badge level">{groups.items[agent.file]}</span>}
                 {agent.problem && <span className="badge error">✕ Con errores</span>}

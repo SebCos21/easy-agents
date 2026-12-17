@@ -25,7 +25,7 @@ const VERDICT = {
 };
 
 interface Props {
-  level: "user" | "project";
+  level: "user" | "project" | "library";
   project?: string;
 }
 
@@ -59,7 +59,7 @@ export default function AgentValidator({ level, project }: Props) {
     const dir = await invoke<string>("agents_dir", { project: here });
     // El otro nivel: desde Usuario, el proyecto elegido; desde Proyecto, el usuario.
     const otherProject = level === "user" ? (project ?? null) : null;
-    const others = level === "user" && !otherProject ? [] : await list(await invoke<string>("agents_dir", { project: otherProject }));
+    const others = level === "library" || (level === "user" && !otherProject) ? [] : await list(await invoke<string>("agents_dir", { project: otherProject }));
     const folders = (await invoke<Folders>("list_folders", { library: dir })).items;
     setData({ dir, agents: await list(dir), others, folders });
   }, [level, project]);
@@ -69,7 +69,7 @@ export default function AgentValidator({ level, project }: Props) {
   }, [load]);
 
   const agent = data?.agents.find((a) => a.file === chosen) ?? data?.agents[0];
-  const context = data ? { peers: data.agents, others: data.others, level, folders: data.folders } : {};
+  const context = data ? { peers: data.agents, others: data.others, level: (level === "user" ? "user" : "project") as "user" | "project", folders: data.folders } : {};
   const neighbours = data ? [...data.agents.filter((a) => a.file !== agent?.file), ...data.others] : [];
 
   async function run(kind: "validar" | "evaluar" | "diagnosticar", action: () => Promise<void>) {

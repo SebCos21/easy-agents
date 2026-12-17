@@ -19,7 +19,8 @@ export function parseLevels(text: string | null): Levels {
     const project = projects.includes(data.project ?? "") ? data.project! : (projects[0] ?? "");
     // Lo guardado por la 0.2.0 y 0.2.1 no tiene biblioteca: se pasa a ella para que elija su carpeta.
     if (typeof data.library !== "string") return { ...EMPTY, projects, project };
-    const level: Level = data.level === "project" || data.level === "user" ? data.level : "library";
+    // El nivel «proyecto» ya no se elige aquí: los proyectos tienen su propia sección.
+    const level: Level = data.level === "user" ? "user" : "library";
     return { level, projects, project, library: data.library };
   } catch {
     return EMPTY;
@@ -56,18 +57,18 @@ export const isReady = (state: Levels): boolean => state.level === "user" || bas
 export function levelName(state: Levels): string {
   const base = basePath(state);
   if (state.level === "user") return "Usuario";
-  if (state.level === "library") return base ? `Biblioteca: ${projectName(base)}` : "Biblioteca";
+  if (state.level === "library") return base ? `Para proyectos: ${projectName(base)}` : "Para proyectos";
   return base ? `Proyecto: ${projectName(base)}` : "Proyecto";
 }
 
 /** Nombre corto para la etiqueta de cada tarjeta. */
-export const levelBadge = (level: Level): string => (level === "user" ? "Usuario" : level === "library" ? "Biblioteca" : "Proyecto");
+export const levelBadge = (level: Level): string => (level === "user" ? "Usuario" : level === "library" ? "Para proyectos" : "Proyecto");
 
 export function levelNote(level: Level): string {
-  if (level === "user") return " · valen en todos tus proyectos";
-  if (level === "library") return " · solo tu catálogo: Claude no las usa hasta que las copies a un proyecto";
+  if (level === "user") return " · activas siempre, en todos tus proyectos";
+  if (level === "library") return " · Claude no las usa hasta que las metas en un proyecto desde «Proyectos»";
   return " · solo en este proyecto";
 }
 
 export const emptyHint = (level: Level): string =>
-  level === "library" ? "Elige la carpeta de tu biblioteca, por ejemplo en el disco E." : "Añade la carpeta de un proyecto.";
+  level === "library" ? "Elige la carpeta donde guardarás las skills para tus proyectos, por ejemplo en el disco E." : "Añade la carpeta de un proyecto.";

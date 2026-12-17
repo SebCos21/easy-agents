@@ -12,6 +12,7 @@ import Editor from "./Editor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import FolderCards from "./FolderCards";
 import TransferPanel from "./TransferPanel";
+import ProjectPush from "./ProjectPush";
 import { childrenOf, countIn, parentOf, under } from "./lib/folders";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
@@ -44,7 +45,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
-  const [section, setSection] = useState<"catalog" | "agents" | "import" | "validator">("catalog");
+  const [section, setSection] = useState<"catalog" | "agents" | "import" | "projects" | "validator">("catalog");
   const [state, setState] = useState<Status | "">("");
   /** "new" crea; "edit" edita la skill seleccionada. */
   const [editing, setEditing] = useState<"new" | "edit" | null>(null);
@@ -239,7 +240,7 @@ export default function App() {
     return () => void unlisten.then((stop) => stop());
   }, []);
 
-  async function go(view: "catalog" | "agents" | "import" | "validator") {
+  async function go(view: "catalog" | "agents" | "import" | "projects" | "validator") {
     if (!(await canLeave())) return;
     // El validador abre en lo que estabas viendo.
     if (view === "validator" && section !== "validator") setValidating(section === "agents" ? "agent" : "skill");
@@ -260,7 +261,7 @@ export default function App() {
     });
   }
 
-  function show(view: "catalog" | "agents" | "import" | "validator") {
+  function show(view: "catalog" | "agents" | "import" | "projects" | "validator") {
     setEditing(null);
     setVisit((n) => n + 1);
     setSection(view);
@@ -295,6 +296,9 @@ export default function App() {
         </button>
         <button aria-current={section === "import"} onClick={() => void go("import")}>
           Subir
+        </button>
+        <button aria-current={section === "projects"} onClick={() => void go("projects")}>
+          Proyectos
         </button>
         <button aria-current={section === "validator"} disabled={!library} onClick={() => void go("validator")}>
           Validador
@@ -348,6 +352,8 @@ export default function App() {
             </>
           )}
           </>
+        ) : section === "projects" ? (
+          <ProjectPush levels={levels} onLevels={(next) => { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setLevels(next); }} />
         ) : section === "import" ? (
           <>
             <Import

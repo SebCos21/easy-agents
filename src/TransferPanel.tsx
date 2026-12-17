@@ -37,7 +37,7 @@ export default function TransferPanel({ kind, sourceDir, folders, names, active,
   const here = basePath(levels) ?? null;
   const destinations = useMemo(() => {
     const list: Destination[] = [];
-    if (levels.library) list.push({ key: `lib:${levels.library}`, label: "Biblioteca", project: levels.library });
+    if (levels.library) list.push({ key: `lib:${levels.library}`, label: "Para proyectos", project: levels.library });
     list.push({ key: "user", label: "Usuario (~/.claude)", project: null });
     for (const path of [...levels.projects, ...picked]) {
       if (!list.some((d) => same(d.project, path))) list.push({ key: `proj:${path}`, label: `Proyecto: ${projectName(path)}`, project: path });

@@ -6,7 +6,8 @@ describe("niveles", () => {
   it("aguanta datos vacíos o dañados", () => {
     expect(parseLevels(null)).toEqual(EMPTY);
     expect(parseLevels("{roto")).toEqual(EMPTY);
-    expect(parseLevels('{"level":"project","projects":["a",3],"project":"x","library":""}')).toEqual({ level: "project", projects: ["a"], project: "a", library: "" });
+    // El nivel «proyecto» ya no se elige: lo guardado pasa a «para proyectos», con su lista de proyectos.
+    expect(parseLevels('{"level":"project","projects":["a",3],"project":"x","library":""}')).toEqual({ level: "library", projects: ["a"], project: "a", library: "" });
   });
 
   it("pasa lo guardado por versiones anteriores a la biblioteca", () => {

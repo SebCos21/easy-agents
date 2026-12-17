@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Versión 0.2.3.
+Versión 0.2.4.
 
 ## Qué hace
 
@@ -58,7 +58,7 @@ La primera vez tarda varios minutos y descarga lo necesario.
 
 ### 3. Instala
 
-Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.3_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.4_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
 
 El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
 
@@ -66,20 +66,19 @@ Para pasárselo a otra persona basta con enviarle ese `.exe`: no necesita Node n
 
 ## Primeros pasos
 
-easy-agents trabaja con tres lugares:
+En **Skills** y **Agentes** hay dos pestañas, y aparte una sección **Proyectos**:
 
-| Nivel | Carpeta | Para qué sirve |
+| Dónde | Carpeta | Para qué sirve |
 |---|---|---|
-| **Biblioteca** | La que elijas, por ejemplo `E:\mis-skills` (dentro usa `.claude/skills` y `.claude/agents`) | Tu catálogo. Todo lo que subes llega aquí por defecto. Claude **no** la usa hasta que copies algo a un proyecto |
-| **Usuario** | `~/.claude/skills/` | Lo que Claude usa en todos tus proyectos (queda en el disco del sistema) |
-| **Proyecto** | `<proyecto>/.claude/skills/` | Lo que Claude usa solo en ese proyecto |
+| **Usuario** (pestaña) | `~/.claude/skills/` y `~/.claude/agents/` | Lo que usas siempre, en todos tus proyectos (por ejemplo, `find-skills`). Queda en el disco del sistema |
+| **Para proyectos** (pestaña) | La que elijas, por ejemplo `E:\mis-skills` (dentro usa `.claude/skills` y `.claude/agents`) | Tu biblioteca de lo que solo usas al entrar a un proyecto (por ejemplo, las de diseño). Todo lo que subes llega aquí por defecto. Claude **no** la usa hasta que la metes en un proyecto |
+| **Proyectos** (sección del menú) | `<proyecto>/.claude/` | Eliges un proyecto, marcas qué skills y agentes de la biblioteca van allí (puedes marcar carpetas enteras) y pulsas **Meter**: se copian solos |
 
-1. La primera vez, en **Biblioteca** pulsa **Elegir carpeta de la biblioteca** y escoge una carpeta en el disco que prefieras (por ejemplo, otro disco con más espacio). Puedes cambiarla después con **Cambiar carpeta**; no mueve lo que ya había.
+1. La primera vez, en **Para proyectos** pulsa **Elegir carpeta de tus skills para proyectos** y escoge una carpeta en el disco que prefieras (por ejemplo, otro disco con más espacio). Puedes cambiarla con **Cambiar carpeta**; no mueve lo que ya había.
 2. Pulsa **+ Nueva skill** o **Subir** para añadir skills a la biblioteca.
-3. Cuando un proyecto las necesite, ábrela en la biblioteca y usa **Copiar a un repositorio**, y elige la carpeta del proyecto.
-4. Para ver lo que Claude usa ya, pulsa **Usuario**, o **Proyecto** y **Añadir proyecto**.
+3. Cuando entres a un proyecto, ve a **Proyectos**, elige la carpeta del proyecto (**Elegir la carpeta del proyecto** la primera vez), marca lo que necesita y pulsa **Meter**. Si algo ya estaba allí, avisa y pregunta antes de reemplazarlo.
 
-Lo que creas, editas o borras en Usuario o Proyecto cambia lo que Claude ve. Si una skill se llama igual en los dos niveles, gana la de Usuario.
+Lo que creas, editas o borras en la pestaña Usuario cambia lo que Claude ve siempre.
 
 ## Cómo usar cada parte
 

@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para Windows que reúne tus **skills y agentes de Claude Code** en un catálogo, te ayuda a crearlas y revisarlas, y las copia al repositorio que necesites.
 
-Versión 0.2.2.
+Versión 0.2.3.
 
 ## Qué hace
 
@@ -58,7 +58,7 @@ La primera vez tarda varios minutos y descarga lo necesario.
 
 ### 3. Instala
 
-Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.2_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
+Abre `src-tauri\target\release\bundle\nsis\easy-agents_0.2.3_x64-setup.exe`. Se instala solo para tu usuario, sin permisos de administrador, y crea accesos en el menú Inicio y el escritorio.
 
 El instalador no está firmado. Si Windows dice "Windows protegió su PC", pulsa "Más información" y "Ejecutar de todas formas", **solo si lo generaste tú o confías en quien te lo dio**.
 
@@ -90,6 +90,7 @@ Lo que creas, editas o borras en Usuario o Proyecto cambia lo que Claude ve. Si 
 | Ponerle etiquetas o portada | En el detalle. La portada admite MP4, WebM, GIF, PNG, JPG o WebP de hasta 50 MB |
 | Usarla en otro proyecto | **Copiar a un repositorio** y elige la carpeta del proyecto |
 | Agruparlas | **+ Carpeta**, marca las tarjetas y usa **Mover a…**. Una carpeta puede tener otras dentro (abre la carpeta y pulsa **+ Carpeta aquí dentro**, o escribe `Diseño/ASCII`). Con **Mover carpeta a…** la cambias de sitio con todo lo que tiene. No mueve archivos en disco |
+| Copiar o cortar una carpeta (o lo marcado) | Abre la carpeta, pulsa **⋯ → Copiar o cortar…** (o **Copiar o cortar…** en la barra de lo marcado). Eliges si copias o cortas y a dónde va: otra carpeta de aquí, la biblioteca, el usuario o un proyecto, y en qué carpeta queda. Al copiar dentro del mismo sitio la copia se llama «nombre-copia». Cortar a otro nivel lleva lo de aquí a la papelera |
 | Compartir varias | **Compartir carpeta** o **Compartir seleccionadas**, y envía el `.zip` |
 | Recibir un paquete | **Subir** → **Elegir .zip**, marca lo que quieras e importa |
 | Enviar una sola para claude.ai | **Exportar .zip** |

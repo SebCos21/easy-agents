@@ -11,6 +11,7 @@ import Detail from "./Detail";
 import Editor from "./Editor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import FolderCards from "./FolderCards";
+import TransferPanel from "./TransferPanel";
 import { childrenOf, countIn, parentOf, under } from "./lib/folders";
 import Import from "./Import";
 import LevelBar from "./LevelBar";
@@ -433,6 +434,26 @@ export default function App() {
                 onMove={(name) => void organize("move_to_folder", { skills: chosen, name })}
                 onShare={share}
                 onClear={() => setPicked([])}
+                transfer={(close, scope) => (
+                  <TransferPanel
+                    kind="skills"
+                    sourceDir={library}
+                    folders={groups}
+                    names={skills.map((s) => s.folder)}
+                    active={scope === "folder" ? activeFolder : ""}
+                    chosen={chosen}
+                    levels={levels}
+                    onDone={(message, removed) => {
+                      setActionError("");
+                      setNotice(message);
+                      if (removed) setFolder(parentOf(removed));
+                      setPicked([]);
+                      void load(library);
+                    }}
+                    onError={setActionError}
+                    onClose={close}
+                  />
+                )}
               />
             )}
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AgentEditor from "./AgentEditor";
 import FolderBar, { type Folders, NO_FOLDERS } from "./FolderBar";
 import FolderCards from "./FolderCards";
+import TransferPanel from "./TransferPanel";
 import { childrenOf, countIn, parentOf, under } from "./lib/folders";
 import LevelBar from "./LevelBar";
 import { type Agent, COLORS, type RawAgent, takenColors, toAgent } from "./lib/agents";
@@ -282,6 +283,26 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
           onMove={(name) => void organize("move_to_folder", { skills: chosen, name })}
           onShare={share}
           onClear={() => setPicked([])}
+          transfer={(close, scope) => (
+            <TransferPanel
+              kind="agents"
+              sourceDir={dir}
+              folders={groups}
+              names={agents.map((a) => a.file)}
+              active={scope === "folder" ? activeFolder : ""}
+              chosen={chosen}
+              levels={levels}
+              onDone={(message, removed) => {
+                setError("");
+                setNotice(message);
+                if (removed) setFolder(parentOf(removed));
+                setPicked([]);
+                void load(dir);
+              }}
+              onError={setError}
+              onClose={close}
+            />
+          )}
         />
       )}
 

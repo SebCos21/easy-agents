@@ -238,7 +238,7 @@ pub fn set_tags(root: &Path, folder: &str, list: Vec<String>) -> Result<(), Stri
     write_tags(root, &tags)
 }
 
-fn covers_dir(root: &Path) -> PathBuf {
+pub(crate) fn covers_dir(root: &Path) -> PathBuf {
     meta_dir(root).join("portadas")
 }
 

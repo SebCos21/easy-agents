@@ -1,4 +1,5 @@
 mod agents;
+mod carry;
 mod claude;
 mod edit;
 mod folders;
@@ -250,6 +251,23 @@ async fn export_skill(library: String, folder: String, destination: String) -> R
     .await
 }
 
+/// Copia o corta skills (`skills`) o agentes (`agents`) de una carpeta de nivel a otra.
+#[tauri::command]
+async fn transfer_items(
+    kind: String,
+    source: String,
+    target: String,
+    entries: Vec<carry::Entry>,
+    new_folders: Vec<String>,
+    cut: bool,
+    overwrite: bool,
+) -> Result<Vec<String>, String> {
+    background(move || {
+        carry::run(carry::Kind::parse(&kind)?, Path::new(&source), Path::new(&target), &entries, &new_folders, cut, overwrite)
+    })
+    .await
+}
+
 #[tauri::command]
 fn list_folders(library: String) -> Result<folders::Folders, String> {
     folders::read(Path::new(&library))
@@ -423,6 +441,7 @@ pub fn run() {
             import_agents,
             share_agents,
             list_folders,
+            transfer_items,
             add_folder,
             rename_folder,
             move_to_folder,

@@ -13,13 +13,15 @@ import { basePath, emptyHint, type Levels, levelBadge, levelName as nameOf, leve
 interface Props {
   levels: Levels;
   onLevels: (next: Levels) => void;
+  /** Guarda la carpeta de «Para proyectos» sin cambiar de pantalla. */
+  onLibrary: (path: string) => void;
   onDirty: (dirty: boolean) => void;
   /** Pregunta si se pueden perder los cambios sin guardar. */
   canLeave: () => Promise<boolean>;
 }
 
 /** Catálogo, detalle y editor de agentes del nivel elegido. */
-export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
+export default function Agents({ levels, onLevels, onLibrary, onDirty, canLeave }: Props) {
   const userLevel = levels.level === "user";
   const project = basePath(levels);
   const levelName = nameOf(levels);
@@ -301,6 +303,7 @@ export default function Agents({ levels, onLevels, onDirty, canLeave }: Props) {
               }}
               onError={setError}
               onClose={close}
+              onLibrary={onLibrary}
             />
           )}
         />

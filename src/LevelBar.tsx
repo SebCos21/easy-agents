@@ -26,7 +26,7 @@ export default function LevelBar({ state, onChange }: Props) {
       {state.level === "library" && (
         <>
           {state.library && <span className="muted small path" title={state.library}>{state.library}</span>}
-          <button onClick={() => void chooseLibrary()}>{state.library ? "Cambiar carpeta" : "Elegir carpeta de tus skills para proyectos"}</button>
+          <button className={state.library ? undefined : "primary"} onClick={() => void chooseLibrary()}>{state.library ? "Cambiar carpeta" : "Elegir carpeta de tus skills para proyectos"}</button>
         </>
       )}
     </div>

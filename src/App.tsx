@@ -271,6 +271,13 @@ export default function App() {
     setNotice("");
   }
 
+  /** Guarda la carpeta de «Para proyectos» sin cambiar de pantalla. */
+  function quietLibrary(path: string) {
+    const next = { ...levels, library: path };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setLevels(next);
+  }
+
   async function changeLevels(next: Levels) {
     if (!(await canLeave())) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -332,7 +339,7 @@ export default function App() {
             }}
           />
         ) : section === "agents" ? (
-          <Agents key={visit} levels={levels} onLevels={(next) => void changeLevels(next)} onDirty={setDirty} canLeave={canLeave} />
+          <Agents key={visit} levels={levels} onLevels={(next) => void changeLevels(next)} onLibrary={quietLibrary} onDirty={setDirty} canLeave={canLeave} />
         ) : section === "validator" && library ? (
           <>
           <LevelBar state={levels} onChange={(next) => void changeLevels(next)} />
@@ -458,6 +465,7 @@ export default function App() {
                     }}
                     onError={setActionError}
                     onClose={close}
+                    onLibrary={quietLibrary}
                   />
                 )}
               />

@@ -19,6 +19,8 @@ interface Props {
   onDone: (message: string, removedFolder: string) => void;
   onError: (message: string) => void;
   onClose: () => void;
+  /** Guarda la carpeta de «Para proyectos» cuando aún no tiene. */
+  onLibrary?: (path: string) => void;
 }
 
 interface Destination {
@@ -31,7 +33,7 @@ interface Destination {
 const same = (a: string | null, b: string | null) => (a ?? "").replace(/\\/g, "/").toLowerCase() === (b ?? "").replace(/\\/g, "/").toLowerCase();
 
 /** Copiar o cortar la carpeta que se ve (o lo marcado) a otra carpeta, a la biblioteca, al usuario o a un proyecto. */
-export default function TransferPanel({ kind, sourceDir, folders, names, active, chosen, levels, onDone, onError, onClose }: Props) {
+export default function TransferPanel({ kind, sourceDir, folders, names, active, chosen, levels, onDone, onError, onClose, onLibrary }: Props) {
   const [cut, setCut] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const here = basePath(levels) ?? null;
@@ -84,6 +86,13 @@ export default function TransferPanel({ kind, sourceDir, folders, names, active,
     if (typeof path !== "string") return;
     setPicked((list) => (list.includes(path) ? list : [...list, path]));
     setKey(`proj:${path}`);
+  }
+
+  async function chooseLibrary() {
+    const path = await open({ directory: true, title: "Carpeta de tus skills para proyectos (por ejemplo en el disco E)", defaultPath: "E:\\" });
+    if (typeof path !== "string" || !onLibrary) return;
+    onLibrary(path);
+    setKey(`lib:${path}`);
   }
 
   async function run(overwrite: boolean): Promise<void> {
@@ -155,6 +164,7 @@ export default function TransferPanel({ kind, sourceDir, folders, names, active,
             ))}
           </select>
         </label>
+        {!levels.library && onLibrary && <button className="primary" onClick={() => void chooseLibrary()}>Elegir carpeta de «Para proyectos»…</button>}
         <button onClick={() => void pickFolder()}>Otro proyecto…</button>
         <label>
           En la carpeta{" "}
